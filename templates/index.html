@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Full-Width Cinematic Drone Hero -->
+<section class="hero-cinema">
+  {% if has_hero_img %}
+  <img src="/static/assets/hero_aerial.jpg" alt="Aerial drone view of illuminated highway interchange at twilight" class="hero-bg-img" />
+  {% endif %}
+  <div class="hero-scrim" aria-hidden="true"></div>
+
+  <div class="container">
+    <div class="hero-content">
+      <div class="hero-tagline">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        See It. Range It. Track It. Alert It.
+      </div>
+      <h1 class="display-title">
+        Intelligent Vision.<br />
+        Precise Awareness.<br />
+        <span class="gradient-text">Smarter Drones.</span>
+      </h1>
+      <p class="lead">
+        AeroSense transforms ordinary drone video into intelligent spatial awareness through
+        AI-powered object detection, distance estimation, continuous tracking and real-time proximity alerts.
+      </p>
+
+      <div class="actions-row">
+        <a href="/dashboard" class="btn btn-primary">Sign In / Open Dashboard &rarr;</a>
+        <a href="/analysis" class="btn btn-cyan">Start AI Analysis</a>
+        <a href="#about" class="btn btn-secondary">Explore Platform</a>
+      </div>
+
+      <!-- Strictly factual configuration counters (no fake accuracy or usage metrics) -->
+      <div class="hero-stats-strip">
+        <div class="hero-stat">
+          <div class="hero-stat-val tabular" data-count-to="8">8</div>
+          <div class="hero-stat-lbl">Target Classes</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-val tabular" data-count-to="3">3</div>
+          <div class="hero-stat-lbl">Analysis Modes</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-val tabular" data-count-to="3">3</div>
+          <div class="hero-stat-lbl">Proximity Zones</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-val tabular" data-count-to="10">10</div>
+          <div class="hero-stat-lbl">Frame Smoothing</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- About AeroSense -->
+<section class="section" id="about">
+  <div class="container">
+    <div class="grid-2 reveal" style="align-items: center; gap: 40px;">
+      <div>
+        <p class="eyebrow">About AeroSense</p>
+        <h2 class="section-title">Spatial intelligence from standard aerial video.</h2>
+        <p class="lead" style="margin-top: 14px;">
+          Built as a transparent computer vision prototype, AeroSense fuses real-time YOLO11s detection,
+          OpenCV YuNet face detection, ByteTrack association, and monocular range estimation inside a single platform.
+        </p>
+        <div class="actions-row">
+          <a href="/gallery" class="btn btn-primary btn-sm">Explore Demonstrations</a>
+          <a href="/technology" class="btn btn-secondary btn-sm">View Architecture</a>
+        </div>
+      </div>
+      {% if has_about_img %}
+      <div class="about-media">
+        <img src="/static/assets/about_aerial.jpg" alt="Aerial drone perspective over an industrial logistics yard" loading="lazy" />
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- From Detection to Distance Awareness -->
+<section class="section section-alt" id="pipeline">
+  <div class="container reveal">
+    <div class="section-header">
+      <div>
+        <p class="eyebrow">Processing Architecture</p>
+        <h2 class="section-title">From Detection to Distance Awareness</h2>
+      </div>
+      <p class="section-sub">Unified pipeline connecting images, recorded video, and live feeds.</p>
+    </div>
+
+    <div class="pipeline-strip">
+      <div class="pipe-node"><span>01</span><strong>Video / Image Input</strong></div>
+      <div class="pipe-node"><span>02</span><strong>OpenCV</strong></div>
+      <div class="pipe-node accent-cyan"><span>03</span><strong>YOLO Detection</strong></div>
+      <div class="pipe-node"><span>04</span><strong>Distance Estimation</strong></div>
+      <div class="pipe-node"><span>05</span><strong>ByteTrack</strong></div>
+      <div class="pipe-node"><span>06</span><strong>Proximity Zones</strong></div>
+      <div class="pipe-node accent-red"><span>07</span><strong>Alerts</strong></div>
+      <div class="pipe-node accent-cyan"><span>08</span><strong>Dashboard</strong></div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="section">
+  <div class="container reveal">
+    <div class="section-header">
+      <div>
+        <p class="eyebrow">How It Works</p>
+        <h2 class="section-title">Three ways to analyse aerial scenes.</h2>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <span class="icon-box">IMG</span>
+        <h3 class="card-title">Image Analysis</h3>
+        <p class="card-body">Upload JPG/PNG/WEBP for side-by-side detection, confidence, and approx. distance.</p>
+        <div class="actions-row" style="margin-top: 16px;">
+          <a href="/analysis?tab=image" class="btn btn-secondary btn-sm">Analyse Image &rarr;</a>
+        </div>
+      </div>
+      <div class="card">
+        <span class="icon-box icon-cyan">VID</span>
+        <h3 class="card-title">Video Analysis</h3>
+        <p class="card-body">MP4/AVI/MOV/MKV with ByteTrack IDs, H.264 output, synced playback, and CSV export.</p>
+        <div class="actions-row" style="margin-top: 16px;">
+          <a href="/analysis?tab=video" class="btn btn-secondary btn-sm">Analyse Video &rarr;</a>
+        </div>
+      </div>
+      <div class="card">
+        <span class="icon-box icon-emerald">CAM</span>
+        <h3 class="card-title">Live Monitoring</h3>
+        <p class="card-body">Real-time webcam or RTSP/HTTP stream detection with 0.5 m calibration and beep alerts.</p>
+        <div class="actions-row" style="margin-top: 16px;">
+          <a href="/live" class="btn btn-secondary btn-sm">Open Live Feed &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Core Technologies & Key Features -->
+<section class="section section-alt">
+  <div class="container reveal">
+    <div class="grid-2" style="gap: 32px;">
+      <div>
+        <p class="eyebrow">Core Technologies</p>
+        <h2 class="section-title" style="margin-bottom: 18px;">Proven vision stack.</h2>
+        <div class="grid-2" style="gap: 14px;">
+          <div class="card" style="padding: 18px;">
+            <span class="icon-box" style="margin-bottom: 10px;">Y11</span>
+            <h3 class="card-title" style="font-size: 0.96rem;">Ultralytics YOLO11s</h3>
+            <p class="card-body" style="font-size: 0.82rem;">Multi-class detection (vehicles, person, phone).</p>
+          </div>
+          <div class="card" style="padding: 18px;">
+            <span class="icon-box icon-indigo" style="margin-bottom: 10px;">BT</span>
+            <h3 class="card-title" style="font-size: 0.96rem;">ByteTrack</h3>
+            <p class="card-body" style="font-size: 0.82rem;">Persistent multi-object track IDs across frames.</p>
+          </div>
+          <div class="card" style="padding: 18px;">
+            <span class="icon-box icon-cyan" style="margin-bottom: 10px;">CV</span>
+            <h3 class="card-title" style="font-size: 0.96rem;">OpenCV + YuNet</h3>
+            <p class="card-body" style="font-size: 0.82rem;">Frame processing &amp; face detection only.</p>
+          </div>
+          <div class="card" style="padding: 18px;">
+            <span class="icon-box icon-emerald" style="margin-bottom: 10px;">API</span>
+            <h3 class="card-title" style="font-size: 0.96rem;">FastAPI + H.264</h3>
+            <p class="card-body" style="font-size: 0.82rem;">Async video worker &amp; browser-ready MP4.</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="eyebrow">Key Features</p>
+        <h2 class="section-title" style="margin-bottom: 18px;">Built for credible demos.</h2>
+        <div class="grid-2" style="gap: 14px;">
+          <div class="card" style="padding: 18px;">
+            <span class="icon-box icon-red" style="margin-bottom: 10px;">!</span>
+            <h3 class="card-title" style="font-size: 0.96rem;">Proximity Alerts</h3>
+            <p class="card-body" style="font-size: 0.82rem;">0–5 m Very Close banner + Web Audio beep.</p>
+          </div>
+          <div class="card" style="padding: 18px;">
+            <span class="icon-box icon-amber" style="margin-bottom: 10px;">CAL</span>
+            <h3 class="card-title" style="font-size: 0.96rem;">0.5 m Calibration</h3>
+            <p class="card-body" style="font-size: 0.82rem;">Live focal length setup from face width.</p>
+          </div>
+          <div class="card" style="padding: 18px;">
+            <span class="icon-box icon-cyan" style="margin-bottom: 10px;">S/S</span>
+            <h3 class="card-title" style="font-size: 0.96rem;">Side-by-Side Compare</h3>
+            <p class="card-body" style="font-size: 0.82rem;">Original vs AI-processed image &amp; video.</p>
+          </div>
+          <div class="card" style="padding: 18px;">
+            <span class="icon-box icon-indigo" style="margin-bottom: 10px;">CSV</span>
+            <h3 class="card-title" style="font-size: 0.96rem;">Exportable Reports</h3>
+            <p class="card-body" style="font-size: 0.82rem;">Download annotated media &amp; CSV telemetry.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Applications -->
+<section class="section">
+  <div class="container reveal">
+    <div class="section-header">
+      <div>
+        <p class="eyebrow">Applications</p>
+        <h2 class="section-title">Industries served.</h2>
+      </div>
+    </div>
+    <div class="grid-4">
+      <div class="card">
+        <span class="icon-box">IS</span>
+        <h3 class="card-title">Industrial Sites</h3>
+        <p class="card-body">Worker and heavy-vehicle proximity review.</p>
+      </div>
+      <div class="card">
+        <span class="icon-box icon-indigo">TR</span>
+        <h3 class="card-title">Traffic Monitoring</h3>
+        <p class="card-body">Corridor vehicle counts &amp; persistent IDs.</p>
+      </div>
+      <div class="card">
+        <span class="icon-box icon-emerald">AG</span>
+        <h3 class="card-title">Agriculture</h3>
+        <p class="card-body">Field equipment and personnel awareness.</p>
+      </div>
+      <div class="card">
+        <span class="icon-box icon-red">DR</span>
+        <h3 class="card-title">Disaster Response</h3>
+        <p class="card-body">Rapid aerial triage of people &amp; vehicles.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Sample Gallery Preview -->
+{% if featured_samples %}
+<section class="section section-alt">
+  <div class="container reveal">
+    <div class="section-header">
+      <div>
+        <p class="eyebrow">Explore AI Demonstrations</p>
+        <h2 class="section-title">Ready-to-run aerial scenarios.</h2>
+      </div>
+      <a href="/gallery" class="btn btn-cyan btn-sm">View All Samples &rarr;</a>
+    </div>
+
+    <div class="gallery-grid">
+      {% for s in featured_samples[:3] %}
+      <article class="sample-card">
+        <div class="sample-thumb">
+          <img src="{{ s.thumbnail }}" alt="{{ s.title }}" loading="lazy" />
+          <span class="sample-badge {% if s.media_type == 'video' %}video{% endif %}">{{ s.category }}</span>
+        </div>
+        <div class="sample-body">
+          <h3>{{ s.title }}</h3>
+          <p>{{ s.description }}</p>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <span class="sample-meta">{{ s.source_note }}</span>
+            <a href="/analysis?tab={{ s.media_type }}&sample={{ s.id }}" class="btn btn-primary btn-sm">Analyse Now</a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Why AeroSense + Project Info -->
+<section class="section">
+  <div class="container reveal">
+    <div class="grid-2">
+      <div class="card">
+        <p class="eyebrow">Why AeroSense</p>
+        <h2 class="section-title" style="margin-bottom: 14px;">Honest, deployable vision.</h2>
+        <ul class="compact-list">
+          <li class="compact-chip next">Real YOLO11s inference (zero hardcoded outputs)</li>
+          <li class="compact-chip next">Flags edge &amp; partial-person distances as unreliable</li>
+          <li class="compact-chip next">Privacy-first camera (RAM only, never saved)</li>
+          <li class="compact-chip next">Runs locally on Windows with FastAPI</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">Project Information</p>
+        <h2 class="section-title" style="margin-bottom: 14px;">Prototype Specification</h2>
+        <p class="card-body" style="margin-bottom: 14px;">
+          AeroSense v1.0 demonstration prototype. Monocular distance estimates depend on camera calibration
+          and assumed real-world object widths — not certified for safety-critical flight control.
+        </p>
+        <div class="actions-row" style="margin-top: 10px;">
+          <a href="/analysis" class="btn btn-primary btn-sm">Start AI Analysis</a>
+          <a href="/live" class="btn btn-secondary btn-sm">Live Monitoring</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

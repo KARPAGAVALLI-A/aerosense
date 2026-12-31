@@ -1,0 +1,558 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">System Configuration</p>
+        <h1 class="page-title">Dataset, Models &amp; Settings</h1>
+        <p class="lead">Every control is persisted in SQLite and immediately drives live detection, distance math, alerts, and the dynamic theme engine.</p>
+      </div>
+      <div class="btn-group">
+        <a href="/api/reports/export.csv" class="btn btn-secondary btn-sm">Export CSV</a>
+        <button type="button" class="btn btn-primary btn-sm" id="topSaveBtn">Save Settings</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+    <form id="settingsForm" class="stack" novalidate>
+
+      <!-- 1. Theme & Dynamic Primary Color System -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Appearance &amp; Dynamic Primary Theme Color</span>
+          <span class="panel-subtitle">Generated automatically via HSL from one hex</span>
+        </div>
+        <div class="panel-body stack" style="gap: 18px;">
+          <div class="toggle-row" style="padding-top: 0;">
+            <div>
+              <strong>Appearance Mode</strong>
+              <p class="field-help">Dark Navy is default. Switch between Dark and Light anytime here or via the AI Assistant.</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn btn-primary btn-sm" id="setDarkBtn">Dark Theme</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="setLightBtn">Light Theme</button>
+            </div>
+          </div>
+
+          <div class="settings-grid-2">
+            <div>
+              <label class="field-label" for="primaryColorPicker">Primary Theme Color</label>
+              <p class="field-help" style="margin: 4px 0 10px;">
+                Pick any single color — buttons, gradients, sidebar highlights, borders, focus rings, AI assistant, and charts are automatically derived from it.
+              </p>
+              <div class="color-picker-row">
+                <input type="color" id="primaryColorPicker" class="color-native-input" value="{{ app_settings.primary_color }}" aria-label="Primary theme color picker" />
+                <input type="text" id="primaryColorHex" class="field-input mono" value="{{ app_settings.primary_color }}" maxlength="7" style="width: 120px;" aria-label="Primary theme hex code" />
+                <span class="zone-badge" style="background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-text);">Live Preview</span>
+              </div>
+              <div class="swatch-row" aria-label="Quick color presets">
+                {% for label, hex in [('Violet', '#8b5cf6'), ('Teal', '#1d95ad'), ('Pink', '#c2185b'), ('Red', '#d32f2f'), ('Purple', '#7b1fa2'), ('Green', '#388e3c'), ('Blue', '#2563eb')] %}
+                <button type="button" class="color-swatch" data-swatch="{{ hex }}" style="background: {{ hex }};" title="{{ label }} ({{ hex }})" aria-label="Set primary color to {{ label }}"></button>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Auto-Generated Palette Shades</span>
+              <p class="field-help" style="margin: 4px 0 10px;">Computed live from your selected primary color (no hardcoded theme presets).</p>
+              <div class="palette-preview">
+                <div class="palette-chip" style="background: var(--primary); color: var(--primary-contrast);">Primary</div>
+                <div class="palette-chip" style="background: var(--primary-light); color: #0f172a;">Light</div>
+                <div class="palette-chip" style="background: var(--primary-dark); color: #ffffff;">Dark</div>
+                <div class="palette-chip" style="background: var(--primary-analog); color: var(--primary-contrast);">Analog</div>
+                <div class="palette-chip" style="background: var(--primary-comp); color: var(--primary-comp-contrast);">Deep Accent</div>
+              </div>
+              <div class="toggle-row" style="margin-top: 10px; padding-bottom: 0; border-bottom: 0;">
+                <span class="field-help">Presentation Demo Mode (hides advanced controls across pages).</span>
+                <button type="button" class="btn btn-cyan btn-sm" id="settingsDemoBtn">Toggle Demo Mode</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. AI Model & Confidence -->
+      <div class="settings-grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Detection Model &amp; Confidence</span>
+            <span class="panel-subtitle">Applied to Image, Video &amp; Live</span>
+          </div>
+          <div class="panel-body stack" style="gap: 16px;">
+            <div class="form-field">
+              <label class="field-label" for="modelSelect">YOLO Model Choice</label>
+              <select id="modelSelect" class="field-input">
+                {% for m in available_models %}
+                <option value="{{ m.name }}" {% if app_settings.model_name == m.name %}selected{% endif %}>
+                  {{ m.name }} — {% if m.exists %}Installed ({{ m.size_mb }} MB){% else %}Downloads on first use{% endif %}
+                </option>
+                {% endfor %}
+              </select>
+              <p class="field-help"><code>yolo11s.pt</code> offers higher accuracy; <code>yolo11n.pt</code> is lighter and faster.</p>
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="confNumber">Confidence Threshold</label>
+              <div class="range-row">
+                <input type="range" id="confSlider" min="0.10" max="0.95" step="0.01" value="{{ '%.2f'|format(app_settings.confidence_threshold) }}" />
+                <input type="number" id="confNumber" class="field-input tabular" min="0.10" max="0.95" step="0.01" value="{{ '%.2f'|format(app_settings.confidence_threshold) }}" />
+              </div>
+              <p class="field-help">Filters weak detections across Image, Video, and Camera modes (minimum 0.10, maximum 0.95).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Distance, Units &amp; Proximity Zones</span>
+            <span class="panel-subtitle">Changes classification &amp; display everywhere</span>
+          </div>
+          <div class="panel-body stack" style="gap: 16px;">
+            <div class="settings-grid-2" style="gap: 12px;">
+              <div class="form-field">
+                <label class="field-label" for="focalLengthInput">Default Focal Length (px)</label>
+                <input type="number" id="focalLengthInput" class="field-input tabular" min="50" max="10000" step="1" value="{{ default_focal_length }}" />
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="unitSelect">Distance Unit</label>
+                <select id="unitSelect" class="field-input">
+                  <option value="m" {% if app_settings.distance_unit == 'm' %}selected{% endif %}>Meters (m)</option>
+                  <option value="ft" {% if app_settings.distance_unit == 'ft' %}selected{% endif %}>Feet (ft)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="settings-grid-2" style="gap: 12px;">
+              <div class="form-field">
+                <label class="field-label" for="zoneVcInput">Very Close Max (m)</label>
+                <input type="number" id="zoneVcInput" class="field-input tabular" min="0.5" max="50" step="0.5" value="{{ app_settings.zone_very_close_m }}" />
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="zoneMedInput">Medium Max (m)</label>
+                <input type="number" id="zoneMedInput" class="field-input tabular" min="1" max="150" step="0.5" value="{{ app_settings.zone_medium_m }}" />
+              </div>
+            </div>
+            <p class="field-help">Zone limits are stored in meters (Medium must exceed Very Close). Display auto-converts when Feet is selected.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Classes to Detect -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Classes to Detect</span>
+          <span class="panel-subtitle">Disable classes to suppress them during inference</span>
+        </div>
+        <div class="panel-body">
+          <div class="class-checks-grid" id="classChecksGrid">
+            {% for key in all_class_keys %}
+            {% set is_on = key in app_settings.enabled_classes %}
+            <label class="class-check-pill {% if is_on %}checked{% endif %}">
+              <input type="checkbox" name="enabled_class" value="{{ key }}" {% if is_on %}checked{% endif %} />
+              <span>{{ key | title }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <p class="field-help" style="margin-top: 10px;">At least one class must remain enabled. Face detection uses local YuNet ONNX (no recognition).</p>
+        </div>
+      </div>
+
+      <!-- 4. Assumed Real-World Object Widths (m) -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Assumed Object Widths (meters)</span>
+          <span class="panel-subtitle">Distance = focal_length_px &times; real_width_m / box_width_px</span>
+        </div>
+        <div class="panel-body">
+          <div class="settings-widths-grid">
+            {% for key in all_class_keys %}
+            <div class="form-field">
+              <label class="field-label" for="width_{{ key }}">{{ key | title }} (m)</label>
+              <input
+                type="number"
+                id="width_{{ key }}"
+                data-width-key="{{ key }}"
+                class="field-input tabular"
+                min="0.01"
+                max="50"
+                step="0.005"
+                value="{{ app_settings.object_widths_m[key] }}"
+              />
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Audio Alert Beep & Camera Selection -->
+      <div class="settings-grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Alert Beep &amp; Volume</span>
+            <span class="panel-subtitle">Used by Video, Live &amp; Alerts pages</span>
+          </div>
+          <div class="panel-body stack" style="gap: 14px;">
+            <div class="toggle-row" style="padding: 0; border-bottom: 0;">
+              <label class="class-check-pill {% if app_settings.beep_enabled %}checked{% endif %}" id="beepLabelPill" style="padding: 8px 14px;">
+                <input type="checkbox" id="beepEnabledCheck" {% if app_settings.beep_enabled %}checked{% endif %} />
+                <span>Enable Alert Beep</span>
+              </label>
+              <button type="button" class="btn btn-cyan btn-sm" id="testBeepBtn">Test Beep</button>
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="beepVolumeSlider">Beep Volume (<span id="beepVolLabel">{{ app_settings.beep_volume }}</span>%)</label>
+              <input type="range" id="beepVolumeSlider" min="0" max="100" step="1" value="{{ app_settings.beep_volume }}" style="width: 100%;" />
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Preferred Camera Selection</span>
+            <span class="panel-subtitle">Auto-selected on Live &amp; Calibration</span>
+          </div>
+          <div class="panel-body stack" style="gap: 12px;">
+            <div class="form-field">
+              <label class="field-label" for="cameraSelect">Webcam Device</label>
+              <div class="range-row">
+                <select id="cameraSelect" class="field-input" style="flex: 1;">
+                  <option value="">System Default Camera</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="refreshCamsBtn">Refresh</button>
+              </div>
+              <p class="field-help">Browser shows friendly device names after camera permission is granted once.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Save Bar -->
+      <div class="settings-save-bar">
+        <div id="settingsStatusText" class="mono" style="font-size: 0.8rem; color: var(--ink-secondary);">
+          Changes apply app-wide when saved.
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn btn-secondary btn-sm" id="resetDefaultsBtn">Reset to Defaults</button>
+          <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Installed Models & Data Management -->
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Installed AI Models</span>
+          <span class="panel-subtitle">Verified on disk</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr><th>Model</th><th>Role</th><th>Size</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {% for m in available_models %}
+              <tr>
+                <td class="mono"><strong>{{ m.name }}</strong></td>
+                <td>Object Detection</td>
+                <td class="mono tabular">{% if m.exists %}{{ m.size_mb }} MB{% else %}—{% endif %}</td>
+                <td><span class="zone-badge {% if m.exists %}zone-badge-far{% else %}zone-badge-medium{% endif %}">{% if m.exists %}Installed{% else %}On first use{% endif %}</span></td>
+              </tr>
+              {% endfor %}
+              <tr>
+                <td class="mono"><strong>YuNet ONNX</strong></td>
+                <td>Face Detection Only</td>
+                <td class="mono tabular">{{ face_size_kb }} KB</td>
+                <td><span class="zone-badge {% if face_exists %}zone-badge-far{% else %}zone-badge-very_close{% endif %}">{% if face_exists %}Ready{% else %}Missing{% endif %}</span></td>
+              </tr>
+              <tr>
+                <td class="mono"><strong>ByteTrack</strong></td>
+                <td>Multi-Object Tracking</td>
+                <td class="mono tabular">Built-in</td>
+                <td><span class="zone-badge zone-badge-far">Active</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Data Management &amp; Dataset</span>
+          <span class="panel-subtitle">SQLite &amp; static/samples/</span>
+        </div>
+        <div class="panel-body stack" style="gap: 14px;">
+          <div class="toggle-row" style="padding: 0; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+            <div>
+              <strong>Export Analytics CSV</strong>
+              <p class="field-help">Download all stored analysis runs, objects, and distances.</p>
+            </div>
+            <a href="/api/reports/export.csv" class="btn btn-secondary btn-sm">Export CSV</a>
+          </div>
+          <div class="toggle-row" style="padding: 0; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+            <div>
+              <strong>Delete SQLite History</strong>
+              <p class="field-help">Permanently removes stored runs, tracked logs, and alerts (keeps your Settings).</p>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" id="clearHistoryBtn">Delete History</button>
+          </div>
+          <div class="info-strip" style="padding: 8px 0 0; border-top: 0; background: transparent;">
+            <span>Sample images: {{ image_samples_count }}</span>
+            <span>Sample videos: {{ video_samples_count }}</span>
+            <span>Phone conf: {{ phone_camera_conf }} / {{ phone_upload_conf }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="calibration-status hidden" id="settingsMsg" role="status"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+    const form = document.getElementById("settingsForm");
+    const statusText = document.getElementById("settingsStatusText");
+    const msgBox = document.getElementById("settingsMsg");
+
+    const darkBtn = document.getElementById("setDarkBtn");
+    const lightBtn = document.getElementById("setLightBtn");
+    const picker = document.getElementById("primaryColorPicker");
+    const hexInput = document.getElementById("primaryColorHex");
+    const swatches = document.querySelectorAll("[data-swatch]");
+
+    const modelSelect = document.getElementById("modelSelect");
+    const confSlider = document.getElementById("confSlider");
+    const confNumber = document.getElementById("confNumber");
+    const focalInput = document.getElementById("focalLengthInput");
+    const unitSelect = document.getElementById("unitSelect");
+    const zoneVcInput = document.getElementById("zoneVcInput");
+    const zoneMedInput = document.getElementById("zoneMedInput");
+    const beepCheck = document.getElementById("beepEnabledCheck");
+    const beepPill = document.getElementById("beepLabelPill");
+    const beepVolSlider = document.getElementById("beepVolumeSlider");
+    const beepVolLabel = document.getElementById("beepVolLabel");
+    const cameraSelect = document.getElementById("cameraSelect");
+
+    let currentTheme = window.AeroSenseTheme?.get() || "dark";
+
+    function showToast(text, isError) {
+      msgBox.textContent = text;
+      msgBox.classList.toggle("is-error", !!isError);
+      msgBox.classList.remove("hidden");
+      statusText.textContent = text;
+      statusText.style.color = isError ? "#f87171" : "var(--primary-text)";
+    }
+
+    function reflectThemeBtns(t) {
+      currentTheme = t === "light" ? "light" : "dark";
+      darkBtn.className = currentTheme === "dark" ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+      lightBtn.className = currentTheme === "light" ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+    }
+
+    function reflectSwatches(hex) {
+      const h = (hex || "").toLowerCase();
+      swatches.forEach((btn) => btn.classList.toggle("active", (btn.dataset.swatch || "").toLowerCase() === h));
+    }
+
+    function livePreviewColor(hex) {
+      if (!HEX_RE.test(hex || "")) return;
+      const clean = hex.toLowerCase();
+      picker.value = clean;
+      hexInput.value = clean;
+      window.AeroSenseTheme?.setPrimary(clean, false);
+      reflectSwatches(clean);
+    }
+
+    reflectThemeBtns(currentTheme);
+    reflectSwatches(window.AeroSenseTheme?.getPrimary() || picker.value);
+
+    darkBtn.addEventListener("click", () => {
+      reflectThemeBtns(window.AeroSenseTheme.set("dark", true));
+      showToast("Dark theme active and saved.", false);
+    });
+    lightBtn.addEventListener("click", () => {
+      reflectThemeBtns(window.AeroSenseTheme.set("light", true));
+      showToast("Light theme active and saved.", false);
+    });
+    document.addEventListener("aerosense:theme", (e) => reflectThemeBtns(e.detail));
+
+    picker.addEventListener("input", () => livePreviewColor(picker.value));
+    hexInput.addEventListener("input", () => {
+      const v = hexInput.value.trim();
+      if (HEX_RE.test(v)) livePreviewColor(v);
+    });
+    swatches.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        livePreviewColor(btn.dataset.swatch);
+        statusText.textContent = "Color preview active — click Save Settings to persist.";
+      });
+    });
+
+    confSlider.addEventListener("input", () => { confNumber.value = Number(confSlider.value).toFixed(2); });
+    confNumber.addEventListener("input", () => {
+      const v = Math.max(0.1, Math.min(0.95, Number(confNumber.value) || 0.6));
+      confSlider.value = v.toFixed(2);
+    });
+
+    beepVolSlider.addEventListener("input", () => {
+      beepVolLabel.textContent = beepVolSlider.value;
+    });
+    beepCheck.addEventListener("change", () => {
+      beepPill.classList.toggle("checked", beepCheck.checked);
+    });
+    document.getElementById("testBeepBtn").addEventListener("click", () => {
+      const prev = Object.assign({}, window.AeroSenseSettings);
+      window.AeroSenseSettings = Object.assign({}, window.AeroSenseSettings, {
+        beep_enabled: beepCheck.checked,
+        beep_volume: Number(beepVolSlider.value),
+      });
+      window.AeroSensePlayBeep(true);
+      window.AeroSenseSettings = prev;
+    });
+
+    document.querySelectorAll('input[name="enabled_class"]').forEach((cb) => {
+      cb.addEventListener("change", () => {
+        cb.closest(".class-check-pill")?.classList.toggle("checked", cb.checked);
+      });
+    });
+
+    async function populateCameras(selectedId) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter((d) => d.kind === "videoinput");
+        const target = selectedId !== undefined ? selectedId : (window.AeroSenseSettings?.preferred_camera_id || cameraSelect.value);
+        cameraSelect.innerHTML = '<option value="">System Default Camera</option>';
+        cams.forEach((cam, i) => {
+          const opt = document.createElement("option");
+          opt.value = cam.deviceId;
+          opt.textContent = cam.label || `Camera ${i + 1}`;
+          cameraSelect.appendChild(opt);
+        });
+        if (target && [...cameraSelect.options].some((o) => o.value === target)) {
+          cameraSelect.value = target;
+        }
+      } catch (_) {}
+    }
+    populateCameras();
+    document.getElementById("refreshCamsBtn").addEventListener("click", () => populateCameras());
+
+    function applyFormValues(s) {
+      reflectThemeBtns(s.theme || "dark");
+      livePreviewColor(s.primary_color || "#8b5cf6");
+      modelSelect.value = s.model_name || "yolo11s.pt";
+      confSlider.value = Number(s.confidence_threshold ?? 0.6).toFixed(2);
+      confNumber.value = Number(s.confidence_threshold ?? 0.6).toFixed(2);
+      focalInput.value = s.focal_length_px ?? 800;
+      unitSelect.value = s.distance_unit || "m";
+      zoneVcInput.value = s.zone_very_close_m ?? 5;
+      zoneMedInput.value = s.zone_medium_m ?? 15;
+      beepCheck.checked = !!s.beep_enabled;
+      beepPill.classList.toggle("checked", !!s.beep_enabled);
+      beepVolSlider.value = s.beep_volume ?? 60;
+      beepVolLabel.textContent = String(s.beep_volume ?? 60);
+      const enabledSet = new Set(s.enabled_classes || []);
+      document.querySelectorAll('input[name="enabled_class"]').forEach((cb) => {
+        cb.checked = enabledSet.has(cb.value);
+        cb.closest(".class-check-pill")?.classList.toggle("checked", cb.checked);
+      });
+      const widths = s.object_widths_m || {};
+      document.querySelectorAll("[data-width-key]").forEach((inp) => {
+        const k = inp.dataset.widthKey;
+        if (widths[k] !== undefined) inp.value = widths[k];
+      });
+      populateCameras(s.preferred_camera_id || "");
+    }
+
+    function collectPayload() {
+      const enabledClasses = [...document.querySelectorAll('input[name="enabled_class"]:checked')].map((cb) => cb.value);
+      const widths = {};
+      document.querySelectorAll("[data-width-key]").forEach((inp) => {
+        widths[inp.dataset.widthKey] = Number(inp.value);
+      });
+      return {
+        theme: currentTheme,
+        primary_color: hexInput.value.trim(),
+        confidence_threshold: Number(confNumber.value),
+        model_name: modelSelect.value,
+        enabled_classes: enabledClasses,
+        focal_length_px: Number(focalInput.value),
+        object_widths_m: widths,
+        distance_unit: unitSelect.value,
+        zone_very_close_m: Number(zoneVcInput.value),
+        zone_medium_m: Number(zoneMedInput.value),
+        beep_enabled: beepCheck.checked,
+        beep_volume: Number(beepVolSlider.value),
+        preferred_camera_id: cameraSelect.value,
+      };
+    }
+
+    async function saveAll(e) {
+      if (e) e.preventDefault();
+      const payload = collectPayload();
+      if (!HEX_RE.test(payload.primary_color)) {
+        showToast("Primary color must be a 6-digit hex code (e.g. #1d95ad).", true);
+        return;
+      }
+      if (!payload.enabled_classes.length) {
+        showToast("Select at least one object class to detect.", true);
+        return;
+      }
+      if (payload.zone_medium_m <= payload.zone_very_close_m) {
+        showToast("Medium zone limit must be greater than Very Close limit.", true);
+        return;
+      }
+      try {
+        const resp = await fetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.detail || "Failed to save settings.");
+        window.AeroSenseUpdateSettings(data.settings);
+        applyFormValues(data.settings);
+        showToast("All settings saved to SQLite and applied across AeroSense.", false);
+      } catch (err) {
+        showToast(err.message || "Error saving settings.", true);
+      }
+    }
+
+    form.addEventListener("submit", saveAll);
+    document.getElementById("topSaveBtn").addEventListener("click", saveAll);
+
+    document.getElementById("resetDefaultsBtn").addEventListener("click", async () => {
+      if (!confirm("Reset all AeroSense settings back to default values?")) return;
+      const resp = await fetch("/api/settings/reset", { method: "POST" });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showToast(data.detail || "Failed to reset settings.", true);
+        return;
+      }
+      window.AeroSenseUpdateSettings(data.settings);
+      applyFormValues(data.settings);
+      showToast("Settings reset to defaults.", false);
+    });
+
+    document.getElementById("settingsDemoBtn").addEventListener("click", () => {
+      window.AeroSenseDemoMode?.toggle();
+      showToast("Toggled Presentation Demo Mode.", false);
+    });
+
+    document.getElementById("clearHistoryBtn").addEventListener("click", async () => {
+      if (!confirm("Delete all stored SQLite analysis history? (Settings will be kept.)")) return;
+      const r = await fetch("/api/history", { method: "DELETE" });
+      showToast(r.ok ? "SQLite analysis history deleted." : "Failed to delete history.", !r.ok);
+    });
+  })();
+</script>
+{% endblock %}

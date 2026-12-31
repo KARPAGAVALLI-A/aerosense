@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">Detection Module</p>
+        <h1 class="page-title">Object Detection</h1>
+        <p class="lead">Ultralytics <strong>{{ model_name }}</strong> paired with OpenCV <strong>FaceDetectorYN (YuNet)</strong> for face detection only.</p>
+      </div>
+      <a href="/analysis?tab=image" class="btn btn-primary">Run Detection</a>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Supported Classes &amp; Confidence Thresholds</span>
+        <span class="panel-subtitle">Actual active backend config</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>Class</th><th>Detector</th><th>Assumed Width</th><th>Upload Conf.</th><th>Camera Conf.</th></tr>
+          </thead>
+          <tbody>
+            {% for cls in classes %}
+            <tr>
+              <td><strong>{{ cls.label }}</strong> <span class="mono" style="color: var(--ink-muted);">({{ cls.name }})</span></td>
+              <td class="mono">{% if cls.name == 'face' %}OpenCV YuNet{% else %}{{ model_name }}{% endif %}</td>
+              <td class="mono tabular">{{ cls.real_width_m }} m</td>
+              <td class="mono tabular">{% if cls.name == 'cell phone' %}{{ phone_upload_conf }}{% elif cls.name == 'face' %}0.60 / 0.65 (img){% else %}{{ "%.2f"|format(min_confidence) }}{% endif %}</td>
+              <td class="mono tabular">{% if cls.name == 'cell phone' %}{{ phone_camera_conf }}{% else %}{% if cls.name in ('face', 'person') %}0.55{% else %}—{% endif %}{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if image_samples %}
+    <div>
+      <div class="section-header" style="margin-bottom: 16px;">
+        <div>
+          <p class="eyebrow">Test Detection Live</p>
+          <h2 class="section-title">Quick Aerial Samples</h2>
+        </div>
+        <a href="/gallery" class="btn btn-secondary btn-sm">All Samples &rarr;</a>
+      </div>
+      <div class="gallery-grid">
+        {% for s in image_samples %}
+        <article class="sample-card">
+          <div class="sample-thumb">
+            <img src="{{ s.thumbnail }}" alt="{{ s.title }}" loading="lazy" />
+            <span class="sample-badge">{{ s.category }}</span>
+          </div>
+          <div class="sample-body">
+            <h3>{{ s.title }}</h3>
+            <p>{{ s.description }}</p>
+            <a href="/analysis?tab=image&sample={{ s.id }}" class="btn btn-primary btn-sm" style="align-self: flex-start;">Detect Now</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

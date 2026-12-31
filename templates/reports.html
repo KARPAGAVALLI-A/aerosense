@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero" style="padding: 30px 0 24px;">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">Real-Time Analytics &amp; Reports</p>
+        <h1 class="page-title">Analytics &amp; Reports</h1>
+        <p class="lead">Live telemetry from your <strong>SQLite-saved AI analyses</strong> — trajectory heatmap, 180&deg; distance radar, dwell insights, severity distribution, and downloadable reports. Zero fake data.</p>
+      </div>
+      <div class="btn-group">
+        <div class="mode-tabs" role="group" aria-label="Report scope">
+          <a href="/reports?scope=all" class="mode-tab {% if scope != 'uploads' %}active{% endif %}" style="padding: 7px 14px; font-size: 0.78rem;">All Analysed</a>
+          <a href="/reports?scope=uploads" class="mode-tab {% if scope == 'uploads' %}active{% endif %}" style="padding: 7px 14px; font-size: 0.78rem;">Uploads Only</a>
+        </div>
+        {% if stats.runs %}
+        <select id="analyticsRunSelect" class="field-input" style="width: auto; min-width: 210px;" aria-label="Select saved analysis run">
+          {% for r in stats.runs %}
+          <option value="{{ r.id }}">{{ r.run_type | upper }} — {{ r.filename }} ({{ r.created_label }})</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+        <a href="/analysis" class="btn btn-primary btn-sm">+ Upload Media</a>
+        <a href="/api/reports/export.csv" class="btn btn-secondary btn-sm">CSV</a>
+        <a href="/api/reports/export.pdf" class="btn btn-secondary btn-sm">PDF</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+
+    <!-- ==================== 1. MAIN VIDEO/IMAGE ANALYTICS CONSOLE ==================== -->
+    <div class="analytics-console-grid">
+      <!-- Left 2/3: Uploaded Annotated Media Stage + Bottom Detection Stats & Dwell Insights -->
+      <div class="stack" style="gap: 18px;">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title" id="analyticsMediaBadge">{% if stats.runs %}Loading latest upload...{% else %}Uploaded Media Viewer{% endif %}</span>
+            <div class="btn-group">
+              <span class="pending-hint" id="analyticsHudNearest">Depth —</span>
+              <span class="status-pill mono" id="analyticsHudTime">0.0s</span>
+              <a href="#" class="btn btn-secondary btn-sm hidden" id="analyticsDlMedia" download>Download</a>
+              <a href="#" class="btn btn-cyan btn-sm hidden" id="analyticsDlCsv">Run CSV</a>
+            </div>
+          </div>
+          <div class="analytics-media-stage">
+            <video id="analyticsVideo" controls playsinline class="hidden"></video>
+            <img id="analyticsImage" alt="Uploaded AI-annotated output" class="hidden" />
+            <div class="camera-placeholder" id="analyticsMediaEmpty">
+              <strong>{% if scope == 'uploads' %}No Uploaded Files Analysed Yet{% else %}No Analyses Saved Yet{% endif %}</strong>
+              <p>{% if scope == 'uploads' %}Upload your own drone video or image to inspect it under Uploads Only, or switch to <strong>All Analysed</strong> to view all real runs saved in SQLite.{% else %}Run an image or video analysis to populate real trajectory heatmap, 180&deg; distance radar, and tracking reports.{% endif %}</p>
+              {% if hidden_sample_runs and hidden_sample_runs > 0 %}
+              <p class="mono" style="font-size: 0.72rem; color: var(--primary-text); margin-top: 6px;">
+                {{ hidden_sample_runs }} saved gallery run(s) available under <a href="/reports?scope=all" style="text-decoration: underline;">All Analysed</a>.
+              </p>
+              {% endif %}
+              <a href="/analysis" class="btn btn-primary btn-sm" style="margin-top: 8px;">Upload Video / Image &rarr;</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Left Pair: Detection Statistics + Behavior / Dwell Insights -->
+        <div class="grid-2" style="gap: 18px;">
+          <div class="panel">
+            <div class="panel-header">
+              <span class="panel-title">Detection Statistics</span>
+              <span class="panel-subtitle">Selected upload</span>
+            </div>
+            <div class="panel-body">
+              <div class="det-stat-grid">
+                <div class="det-stat-tile">
+                  <span class="summary-label">Total Objects</span>
+                  <strong class="mono tabular" id="statTotalObj">0</strong>
+                </div>
+                <div class="det-stat-tile alert">
+                  <span class="summary-label">Alerts Triggered</span>
+                  <strong class="mono tabular" id="statAlerts">0</strong>
+                </div>
+                <div class="det-stat-tile">
+                  <span class="summary-label">Frames Processed</span>
+                  <strong class="mono tabular" id="statFrames">0</strong>
+                </div>
+                <div class="det-stat-tile cyan">
+                  <span class="summary-label">Nearest (approx.)</span>
+                  <strong class="mono tabular" id="statNearest">—</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-card" style="padding: 16px 18px;">
+            <div class="chart-card-head" style="margin-bottom: 10px;">
+              <h2 class="chart-card-title" style="font-size: 0.9rem;">Behavior / Dwell Insights</h2>
+              <span class="chart-card-sub">Frames per Track ID</span>
+            </div>
+            <div class="chart-box" style="min-height: 155px;">
+              <canvas id="dwellBarChart"></canvas>
+              <div class="chart-empty hidden" id="dwellEmpty"><strong>No data yet</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 1/3: Tracking Summary, Trajectory Heatmap, Timeline, Zone Activity, Object Types -->
+      <div class="stack" style="gap: 14px;">
+        <div class="panel">
+          <div class="panel-header" style="padding: 12px 16px;">
+            <span class="panel-title">Object Tracking</span>
+            <span class="panel-subtitle">Uploaded run</span>
+          </div>
+          <div class="panel-body" style="padding: 12px 16px;">
+            <div class="trk-mini-list">
+              <div><span>People / Faces</span><strong class="mono tabular" id="cntPeople">0</strong></div>
+              <div><span>Vehicles (Car/Bus/Truck)</span><strong class="mono tabular" id="cntVehicles">0</strong></div>
+              <div><span>Bicycles / Motorcycles</span><strong class="mono tabular" id="cntTwoWheel">0</strong></div>
+              <div><span>Phones / Other</span><strong class="mono tabular" id="cntOther">0</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header" style="padding: 12px 16px;">
+            <span class="panel-title">Trajectory Heatmap</span>
+            <span class="panel-subtitle">Real box centers</span>
+          </div>
+          <div class="heatmap-wrap">
+            <canvas id="heatmapCanvas"></canvas>
+            <div class="heatmap-empty" id="heatmapEmpty">No data yet</div>
+          </div>
+        </div>
+
+        <div class="chart-card" style="padding: 12px 16px;">
+          <div class="chart-card-head" style="margin-bottom: 6px;">
+            <h2 class="chart-card-title" style="font-size: 0.86rem;">Distance Timeline</h2>
+            <span class="chart-card-sub">Over playback</span>
+          </div>
+          <div class="chart-box" style="min-height: 155px;">
+            <canvas id="timelineChart"></canvas>
+            <div class="chart-empty hidden" id="timelineEmpty"><strong>No data yet</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 1B. ZONE ACTIVITY & OBJECT TYPES ==================== -->
+    <div class="grid-2" style="gap: 18px;">
+      <div class="panel">
+        <div class="panel-header" style="padding: 12px 18px;">
+          <span class="panel-title">Zone Activity</span>
+          <span class="panel-subtitle">Saved thresholds</span>
+        </div>
+        <div class="panel-body zone-activity-bars" style="padding: 16px 18px;">
+          <div class="za-row">
+            <span>Very Close ({{ zones[0].range_label }})</span>
+            <div class="za-track"><div class="za-fill close" id="zaBar_vc" style="width:0%"></div></div>
+            <strong class="mono tabular" id="zaVal_vc">0 (0%)</strong>
+          </div>
+          <div class="za-row">
+            <span>Medium ({{ zones[1].range_label }})</span>
+            <div class="za-track"><div class="za-fill med" id="zaBar_med" style="width:0%"></div></div>
+            <strong class="mono tabular" id="zaVal_med">0 (0%)</strong>
+          </div>
+          <div class="za-row">
+            <span>Far ({{ zones[2].range_label }})</span>
+            <div class="za-track"><div class="za-fill far" id="zaBar_far" style="width:0%"></div></div>
+            <strong class="mono tabular" id="zaVal_far">0 (0%)</strong>
+          </div>
+          <div class="za-row">
+            <span>Unreliable</span>
+            <div class="za-track"><div class="za-fill unrel" id="zaBar_unrel" style="width:0%"></div></div>
+            <strong class="mono tabular" id="zaVal_unrel">0 (0%)</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card" style="padding: 14px 18px;">
+        <div class="chart-card-head" style="margin-bottom: 8px;">
+          <h2 class="chart-card-title" style="font-size: 0.9rem;">Object Types</h2>
+          <span class="chart-card-sub">Detected classes</span>
+        </div>
+        <div class="chart-box donut" style="min-height: 155px; max-height: 175px;">
+          <canvas id="typesDonutChart"></canvas>
+          <div class="chart-empty hidden" id="typesDonutEmpty"><strong>No data yet</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 2. DISTANCE RADAR & PROXIMITY ALERTS (Ref 2) ==================== -->
+    <div class="grid-2" style="gap: 18px;">
+      <!-- 180° Polar Distance Radar -->
+      <div class="panel radar-panel">
+        <div class="panel-header" style="gap: 10px;">
+          <div>
+            <span class="panel-title">Distance Estimation Radar</span>
+            <p class="panel-subtitle" style="margin: 2px 0 0;">Click/filter any object to lock distance (approx.)</p>
+          </div>
+          <div class="radar-filter-wrap">
+            <input type="text" id="radarSearchInput" class="field-input radar-search-input" placeholder="Search object (e.g. car)" aria-label="Filter radar by object name" />
+            <select id="radarClassFilter" class="field-input radar-select" aria-label="Select object name">
+              <option value="all">All Objects</option>
+            </select>
+          </div>
+        </div>
+        <div class="radar-pills-bar" id="radarTargetPills"></div>
+        <div class="radar-canvas-wrap">
+          <canvas id="radarCanvas"></canvas>
+        </div>
+        <div class="radar-footer mono">
+          <span id="radarStatusText" style="color: #4ade80;">No data yet</span>
+          <span id="radarAngleText">Angle: —</span>
+          <span id="radarDistText">Distance: —</span>
+        </div>
+        <div class="radar-matches-strip hidden" id="radarMatchesStrip"></div>
+      </div>
+
+      <!-- Proximity Alerts Distribution -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Proximity Alerts Distribution</span>
+          <span class="panel-subtitle">{% if scope == 'uploads' %}Uploads only{% else %}All real runs{% endif %} ({{ stats.total_runs }} total)</span>
+        </div>
+        <div class="panel-body stack" style="gap: 14px;">
+          <div class="severity-grid-4">
+            <div class="sev-card sev-close">
+              <span>Very Close</span>
+              <strong class="mono tabular">{{ stats.zone_chart[0].count }}</strong>
+            </div>
+            <div class="sev-card sev-med">
+              <span>Medium</span>
+              <strong class="mono tabular">{{ stats.zone_chart[1].count }}</strong>
+            </div>
+            <div class="sev-card sev-far">
+              <span>Far</span>
+              <strong class="mono tabular">{{ stats.zone_chart[2].count }}</strong>
+            </div>
+            <div class="sev-card sev-unrel">
+              <span>Unreliable</span>
+              <strong class="mono tabular">{{ stats.zone_chart[3].count }}</strong>
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap: 12px;">
+            <div class="chart-box donut" style="min-height: 155px; max-height: 165px;">
+              <canvas id="severityDonutChart"></canvas>
+              <div class="chart-empty hidden" id="severityDonutEmpty"><strong>No data yet</strong></div>
+            </div>
+            <div class="chart-box" style="min-height: 155px; max-height: 165px;">
+              <canvas id="alertsTimeChart"></canvas>
+              <div class="chart-empty hidden" id="alertsTimeEmpty"><strong>No alerts yet</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 3. UPLOADED RUNS & ALERT LOG TIMELINE ==================== -->
+    <div class="grid-2" style="gap: 18px;">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">{% if scope == 'uploads' %}Your Uploaded Runs{% else %}Saved Analysis Runs{% endif %}</span>
+          <span class="panel-subtitle">Click row to inspect</span>
+        </div>
+        {% if stats.runs %}
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr><th>Type</th><th>Source</th><th>File</th><th>Objects</th><th>Nearest</th><th>Alerts</th></tr>
+            </thead>
+            <tbody>
+              {% for r in stats.runs %}
+              <tr class="clickable-row" data-select-run="{{ r.id }}">
+                <td><span class="zone-badge {% if r.run_type == 'video' %}zone-badge-medium{% else %}zone-badge-far{% endif %}">{{ r.run_type | upper }}</span></td>
+                <td><span class="zone-badge zone-badge-unreliable">{% if r.source_label in ['upload', 'uploaded'] %}UPLOAD{% else %}GALLERY{% endif %}</span></td>
+                <td><strong>{{ r.filename }}</strong></td>
+                <td class="mono tabular">{{ r.objects_count }}</td>
+                <td class="mono tabular" {% if r.nearest_distance_m is not none %}data-dist-m="{{ r.nearest_distance_m }}"{% endif %}>{% if r.nearest_distance_m is not none %}approx. {{ "%.2f"|format(r.nearest_distance_m) }} m{% else %}N/A{% endif %}</td>
+                <td class="mono tabular">{{ r.alerts_count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state">No runs in this view yet. <a href="/analysis" style="color: var(--primary-text); font-weight: 600;">Upload a video or image &rarr;</a></div>
+        {% endif %}
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Alert Log Timeline</span>
+          <span class="panel-subtitle">From uploads only</span>
+        </div>
+        {% if stats.alerts %}
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr><th>Date</th><th>Source</th><th>Label / IDs</th><th>Distance</th></tr>
+            </thead>
+            <tbody>
+              {% for a in stats.alerts[:25] %}
+              <tr>
+                <td class="mono">{{ a.created_label }}</td>
+                <td><span class="zone-badge zone-badge-very_close">{{ a.source_type | upper }}</span></td>
+                <td class="mono">{{ a.label }} {{ a.track_ids }}</td>
+                <td class="mono tabular" {% if a.distance_m is not none %}data-dist-m="{{ a.distance_m }}"{% endif %}>{% if a.distance_m is not none %}approx. {{ "%.2f"|format(a.distance_m) }} m{% else %}N/A{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state">No proximity alerts logged from uploads yet.</div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  window.AeroSenseAnalyticsBoot = {
+    runs: {{ stats.runs | tojson }},
+    alerts: {{ stats.alerts | tojson }},
+    zone_totals: {
+      very_close: {{ stats.zone_chart[0].count }},
+      medium: {{ stats.zone_chart[1].count }},
+      far: {{ stats.zone_chart[2].count }},
+      unreliable: {{ stats.zone_chart[3].count }}
+    }
+  };
+</script>
+<script src="/static/js/analytics.js"></script>
+{% endblock %}

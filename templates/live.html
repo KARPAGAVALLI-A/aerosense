@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">Live Monitoring</p>
+        <h1 class="page-title">Real-Time Camera &amp; Stream</h1>
+        <p class="lead">Live browser webcam detection or configurable RTSP/HTTP drone stream URL.</p>
+      </div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Live input source">
+        <button type="button" class="mode-tab active" id="srcAerialTab" data-source="aerial">Simulated Drone Feed</button>
+        <button type="button" class="mode-tab" id="srcWebcamTab" data-source="webcam">Browser Webcam</button>
+        <button type="button" class="mode-tab" id="srcStreamTab" data-source="stream">Drone Stream URL</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+    <div class="alert-banner hidden" id="liveAlertBanner" role="alert">
+      <div class="alert-banner-left">
+        <span class="alert-indicator" aria-hidden="true"></span>
+        <div>
+          <p class="alert-title" id="liveAlertTitle">Proximity Alert</p>
+          <p class="alert-desc" id="liveAlertDesc">Confirmed object inside alert threshold.</p>
+        </div>
+      </div>
+      <span class="mono" style="font-size: 0.78rem; font-weight: 700;" id="liveAlertTag">&le; {{ "%.2f"|format(default_camera_alert_limit) }} m</span>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title" id="liveFeedTitle">SIMULATED DRONE FEED (Recorded Aerial Loop)</span>
+        <div class="btn-group">
+          <span class="pending-hint hidden" id="livePendingChip"></span>
+          <span class="zone-badge zone-badge-medium" id="liveSimBadge">SIM LOOP</span>
+          <span class="status-pill">
+            <span class="status-dot" id="liveStatusDot" aria-hidden="true"></span>
+            <span id="liveStatusText">Ready</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Simulated Aerial Loop Selector Bar -->
+      <div class="panel-body" id="aerialSelectBar" style="border-bottom: 1px solid var(--border); padding-top: 12px; padding-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <label class="field-label" for="aerialClipSelect" style="margin: 0;">Aerial Clip:</label>
+          <select id="aerialClipSelect" class="field-input" style="width: auto; min-width: 230px;">
+            {% for clip in aerial_samples %}
+            <option value="{{ clip.url }}" data-title="{{ clip.title }}">{{ clip.title }} ({{ clip.category }})</option>
+            {% endfor %}
+          </select>
+          <label class="btn btn-secondary btn-sm" style="cursor: pointer;">
+            Load Custom Drone MP4
+            <input type="file" id="aerialCustomFile" accept=".mp4,.webm,.mov,video/mp4,video/webm" hidden />
+          </label>
+          <span class="field-help" style="margin: 0;">Honesty note: Loops a recorded aerial clip locally while running <strong>real YOLO11s + tracking + distance + alarm</strong>.</span>
+        </div>
+      </div>
+
+      <!-- Optional Stream URL bar -->
+      <div class="panel-body hidden" id="streamUrlBar" style="border-bottom: 1px solid var(--border); padding-top: 14px; padding-bottom: 14px;">
+        <div class="upload-grid" style="grid-template-columns: minmax(0, 1fr) auto; gap: 12px;">
+          <input type="url" id="streamUrlInput" class="field-input" placeholder="Paste Google Drive share link, YouTube, direct .mp4, RTSP, or Phone IP Webcam URL" />
+          <button type="button" class="btn btn-cyan" id="streamConnectBtn">Connect &amp; Analyse</button>
+        </div>
+        <p class="field-help" style="margin-top: 8px;">
+          Supports <strong>Google Drive</strong> (<em>Anyone with link → Viewer</em>, &lt; 100 MB), <strong>YouTube</strong>, direct <code>.mp4</code>, <code>rtsp://</code>, and Phone IP Webcam URLs. Loops &amp; runs live <strong>YOLO11s + tracking + radar + alarm</strong>.
+        </p>
+        <div class="calibration-status hidden" id="streamInlineMsg" role="status" style="margin-top: 10px;"></div>
+      </div>
+
+      <div class="camera-stage">
+        <video id="liveVideo" autoplay playsinline muted loop></video>
+        <img id="liveStreamImg" class="hidden" alt="Live drone stream frame" />
+        <canvas id="liveOverlay"></canvas>
+        <div class="sim-hud-chip hidden" id="simHudChip">SIMULATED DRONE FEED &middot; RECORDED AERIAL LOOP</div>
+        <div class="camera-placeholder" id="livePlaceholder">
+          <strong>Simulated Drone Feed Ready</strong>
+          <p>Click <strong>Start Drone Feed</strong> to loop a recorded aerial flyover clip with real-time <strong>YOLO11s detection, tracking IDs, approx. distance, live radar &amp; alarm beep</strong>.</p>
+        </div>
+      </div>
+
+      <div class="camera-controls-bar">
+        <div class="btn-group">
+          <button type="button" class="btn btn-primary" id="liveStartBtn">Start Drone Feed</button>
+          <button type="button" class="btn btn-secondary" id="livePauseBtn" disabled>Pause Monitoring</button>
+          <button type="button" class="btn btn-secondary hidden" id="liveResumeBtn">Resume Monitoring</button>
+          <button type="button" class="btn btn-danger" id="liveStopBtn" disabled>Stop Feed</button>
+          <button type="button" class="btn btn-cyan" id="liveCalibrateBtn" disabled>Calibrate (0.5 m)</button>
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn btn-secondary btn-sm" id="liveBeepToggleBtn" aria-pressed="true">Beep: On</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="liveTestBeepBtn">Test</button>
+        </div>
+      </div>
+
+      <div class="info-strip">
+        <span>Face detection only (no recognition) &middot; Frames processed in RAM, never saved</span>
+        <span id="livePerfText">FPS: — &middot; Latency: —</span>
+      </div>
+    </div>
+
+    <div class="panel tech-only">
+      <div class="panel-body">
+        <div class="grid-3">
+          <div class="form-field">
+            <label class="field-label" for="liveCameraSelect">Camera Source</label>
+            <select id="liveCameraSelect" class="field-input">
+              <option value="">Default camera</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="liveFocalInput">Focal Length (px)</label>
+            <div class="range-row">
+              <input type="number" id="liveFocalInput" class="field-input tabular" value="{{ default_focal_length }}" min="50" max="10000" step="10" style="flex: 1;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="liveResetFocalBtn">Reset</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="liveAlertInput">Alert Limit (m)</label>
+            <div class="range-row">
+              <input type="range" id="liveAlertSlider" min="0.1" max="25.0" step="0.1" value="5.0" />
+              <input type="number" id="liveAlertInput" class="field-input tabular" value="5.00" min="0.1" max="25.0" step="0.1" />
+            </div>
+          </div>
+        </div>
+
+        <div class="calibration-box">
+          <div>
+            <strong style="color: #67e8f9;">0.5 m Face Calibration</strong>
+            <p>Hold face 0.5 m from lens, centered inside frame, and click <strong>Calibrate (0.5 m)</strong> &mdash; <code>pixel_width &times; 0.5 / 0.15</code>.</p>
+          </div>
+          <span class="mono" style="font-size: 0.78rem; color: var(--primary-text);" id="liveCalibFormula">Default {{ default_focal_length }} px</span>
+        </div>
+
+        <div class="calibration-status hidden" id="liveCalibStatus" role="status"></div>
+        <div class="form-error hidden" id="liveErrorBox" role="alert"></div>
+      </div>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <p class="summary-label">Objects Active</p>
+        <p class="summary-value tabular" id="liveSumCount">0</p>
+        <p class="summary-note">Confirmed live</p>
+      </div>
+      <div class="summary-card cyan">
+        <p class="summary-label">Nearest (approx.)</p>
+        <p class="summary-value tabular" id="liveSumNearest">—</p>
+        <p class="summary-note">10-frame avg.</p>
+      </div>
+      <div class="summary-card amber">
+        <p class="summary-label">Processing FPS</p>
+        <p class="summary-value tabular" id="liveSumFps">—</p>
+        <p class="summary-note">Measured live rate</p>
+      </div>
+      <div class="summary-card red">
+        <p class="summary-label">Active Alerts</p>
+        <p class="summary-value tabular" id="liveSumAlerts">0</p>
+        <p class="summary-note" id="liveSumLimitNote">Limit: &le; {{ "%.2f"|format(default_camera_alert_limit) }} m</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap: 18px; align-items: stretch;">
+      <div class="panel radar-panel">
+        <div class="panel-header">
+          <span class="panel-title">Live 180&deg; Tactical Radar</span>
+          <span class="panel-subtitle">Real-time feed detections (approx.)</span>
+        </div>
+        <div class="radar-canvas-wrap" style="height: 228px;">
+          <canvas id="liveRadarCanvas"></canvas>
+        </div>
+        <div class="radar-footer mono">
+          <span id="liveRadarStatus">Standby</span>
+          <span id="liveRadarAngle">Angle: —</span>
+          <span id="liveRadarDist">Distance: —</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Interactive Distance Visualization</span>
+          <span class="panel-subtitle">{{ zones[0].range_label }} Very Close &middot; {{ zones[1].range_label }} Medium &middot; {{ zones[2].range_label }} Far</span>
+        </div>
+        <div class="panel-body">
+          <div class="dv-scale" style="margin-left: 110px; margin-right: 95px;"><span>0 m</span><span>{{ zones[0].max_m | round(1) }} m</span><span>{{ zones[1].max_m | round(1) }} m</span><span>{{ (zones[1].max_m + 10) | round(1) }} m+</span></div>
+          <div class="distance-viz-list" id="liveDistViz">
+            <div class="empty-state">Waiting for live reliable distance estimates.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Live Detections</span>
+        <span class="panel-subtitle">Face 0.15 m &middot; Phone 0.075 m &middot; Person 0.5 m</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>Object</th><th>ID</th><th>Confidence</th><th>Width</th><th>Approx. Distance</th><th>Frames</th></tr>
+          </thead>
+          <tbody id="liveTableBody"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="liveEmptyState">Start webcam or connect a drone stream URL to begin monitoring.</div>
+    </div>
+
+    <div class="card">
+      <p class="eyebrow">Input Method Notes</p>
+      <p class="card-body">
+        <strong>Browser Webcam</strong> uses <code>getUserMedia()</code> in your browser and never pretends to be a drone.
+        <strong>Local OpenCV Camera</strong> accesses attached USB/video devices directly via Python.
+        <strong>Drone Stream URL</strong> reads RTSP/RTMP/MJPEG network feeds via OpenCV <code>VideoCapture</code> on the backend server.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/live.js?v=4"></script>
+{% endblock %}

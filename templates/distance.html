@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">Range Module</p>
+        <h1 class="page-title">Distance Estimation</h1>
+        <p class="lead">Approximate monocular pinhole range calculation smoothed over {{ smoothing_window }} frames.</p>
+      </div>
+      <a href="/calibration" class="btn btn-cyan">Calibrate Camera</a>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+    <div class="grid-2">
+      <div class="stack" style="gap: 18px;">
+        <div class="formula-card">
+          <p class="eyebrow" style="margin-bottom: 8px;">Pinhole Formula</p>
+          <p class="formula-eq">Distance (m) = focal_length_px &times; real_width_m / box_width_px</p>
+          <p class="formula-sub">Monocular estimate — requires calibration &amp; assumed object widths.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Interactive Range Calculator</span>
+            <span class="panel-subtitle">Calculator only (not live detection)</span>
+          </div>
+          <div class="panel-body">
+            <div class="calc-grid">
+              <div class="form-field">
+                <label class="field-label" for="calcClass">Object Class</label>
+                <select id="calcClass" class="field-input">
+                  {% for cls in classes %}
+                  <option value="{{ cls.real_width_m }}">{{ cls.label }} ({{ cls.real_width_m }} m)</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="calcFocal">Focal Length (px)</label>
+                <input type="number" id="calcFocal" class="field-input tabular" value="{{ default_focal_length }}" min="50" max="10000" step="10" />
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="calcBoxWidth">Box Width (px)</label>
+                <input type="number" id="calcBoxWidth" class="field-input tabular" value="100" min="1" max="4000" step="1" />
+              </div>
+            </div>
+            <div class="calc-output" aria-live="polite">
+              <span class="calc-result-num" id="calcResult">~1.2 m</span>
+              <span class="zone-badge zone-badge-very_close" id="calcZoneBadge">Very Close</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Proximity Zones &amp; Reliability Rules</span>
+          <span class="panel-subtitle">Active thresholds</span>
+        </div>
+        <div class="panel-body stack" style="gap: 14px;">
+          {% for zone in zones %}
+          <div class="card" style="padding: 16px; display: flex; justify-content: space-between; align-items: center;">
+            <span class="zone-badge zone-badge-{{ zone.key }}">
+              <span class="zone-dot zone-dot-{{ zone.key }}"></span>
+              {{ zone.label }}
+            </span>
+            <strong class="mono tabular">{{ zone.range_label }}</strong>
+          </div>
+          {% endfor %}
+
+          <ul class="compact-list" style="margin-top: 8px;">
+            <li class="compact-chip warn">Frame-edge boxes &rarr; Distance not reliable</li>
+            <li class="compact-chip warn">Partial-body person &rarr; Distance not reliable</li>
+            <li class="compact-chip next">{{ smoothing_window }}-frame rolling average smoothing</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/tech.js"></script>
+{% endblock %}

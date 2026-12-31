@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="demo-hero-row">
+      <div>
+        <p class="eyebrow eyebrow-dark">Live Demo</p>
+        <h1 class="page-title">Try AeroSense</h1>
+        <p class="lead-dark">Upload a video clip or run real-time detection on your camera.</p>
+      </div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Input mode">
+        <button type="button" class="mode-tab active" role="tab" id="tabUpload" aria-selected="true" aria-controls="uploadModePanel" data-mode="upload">
+          Upload video
+        </button>
+        <button type="button" class="mode-tab" role="tab" id="tabCamera" aria-selected="false" aria-controls="cameraModePanel" data-mode="camera">
+          Open camera
+        </button>
+      </div>
+    </div>
+
+    <div class="rules-strip">
+      <span class="rule-chip">{{ model_name }} + YuNet Face</span>
+      <span class="rule-chip">Approx. distances</span>
+      <span class="rule-chip">10-frame smoothing</span>
+      <span class="rule-chip">Edge check: unreliable</span>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== UPLOAD VIDEO MODE ==================== -->
+<section class="section-tight" id="uploadModePanel" role="tabpanel" aria-labelledby="tabUpload">
+  <div class="container demo-layout">
+    <div class="panel" id="uploadPanel">
+      <div class="panel-header">
+        <span class="panel-title">Upload Video</span>
+        <span class="panel-subtitle">MP4 / AVI / MOV &middot; Max {{ max_upload_mb }} MB</span>
+      </div>
+      <div class="panel-body">
+        <form id="analyzeForm" novalidate>
+          <div class="upload-grid">
+            <div>
+              <div class="dropzone" id="dropzone">
+                <input
+                  type="file"
+                  id="videoFile"
+                  name="file"
+                  class="dropzone-input"
+                  accept=".mp4,.avi,.mov,video/mp4,video/x-msvideo,video/quicktime"
+                  required
+                />
+                <span class="dropzone-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 16V4" />
+                    <polyline points="7 9 12 4 17 9" />
+                    <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
+                  </svg>
+                </span>
+                <p class="dropzone-title">Drop video here or click to browse</p>
+                <p class="dropzone-hint">Face, Person, Phone, Bicycle, Car, Motorcycle, Bus, Truck</p>
+                <div class="file-selected hidden" id="selectedFileBadge">
+                  <span id="selectedFileName"></span>
+                  <span id="selectedFileSize" class="mono"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="config-stack">
+              <div class="form-field">
+                <label class="field-label" for="focalLength">Focal Length (px)</label>
+                <input type="number" id="focalLength" name="focal_length_px" class="field-input tabular" value="{{ default_focal_length }}" min="50" max="10000" step="10" required />
+                <p class="field-help">Default {{ default_focal_length }} px (syncs with camera calibration).</p>
+              </div>
+              <button type="submit" class="btn btn-primary" id="analyzeBtn" style="width: 100%;">Run analysis</button>
+            </div>
+          </div>
+          <div class="form-error hidden" id="errorBox" role="alert"></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="progressPanel" aria-live="polite">
+      <div class="panel-header">
+        <span class="panel-title">Processing</span>
+        <span class="panel-subtitle mono" id="progressJobId"></span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span class="progress-stage" id="progressStage">Preparing...</span>
+          <span class="progress-pct" id="progressPct">0%</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p class="progress-detail" id="progressDetail">Starting...</p>
+      </div>
+    </div>
+
+    <div class="hidden" id="resultsSection">
+      <div class="alert-banner hidden" id="alertBanner" role="alert">
+        <div class="alert-banner-left">
+          <span class="alert-indicator" aria-hidden="true"></span>
+          <div>
+            <p class="alert-title" id="alertBannerTitle">Proximity Alert</p>
+            <p class="alert-desc" id="alertBannerDesc">Very Close (0–5 m approx.) detected.</p>
+          </div>
+        </div>
+        <div class="alert-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="beepToggleBtn" aria-pressed="true">Beep: On</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="testBeepBtn">Test</button>
+        </div>
+      </div>
+
+      <div class="summary-grid mt-24" style="margin-top: 18px;">
+        <div class="summary-card">
+          <p class="summary-label">Objects tracked</p>
+          <p class="summary-value tabular" id="summaryTracked">—</p>
+          <p class="summary-note" id="summaryTrackedNote">Confirmed tracks</p>
+        </div>
+        <div class="summary-card accent-cyan">
+          <p class="summary-label">Nearest (approx.)</p>
+          <p class="summary-value tabular" id="summaryNearest">—</p>
+          <p class="summary-note" id="summaryNearestNote">Reliable estimate</p>
+        </div>
+        <div class="summary-card accent-red">
+          <p class="summary-label">Alerts (0–5 m)</p>
+          <p class="summary-value tabular" id="summaryAlerts">—</p>
+          <p class="summary-note" id="summaryAlertsNote">Very Close tracks</p>
+        </div>
+      </div>
+
+      <div class="panel mt-24" style="margin-top: 18px;">
+        <div class="panel-header">
+          <span class="panel-title">Annotated Video</span>
+          <div class="actions-row" style="margin-top: 0;">
+            <a href="#" class="btn btn-primary btn-sm" id="downloadVideoBtn" download>Download MP4</a>
+            <a href="#" class="btn btn-secondary btn-sm" id="downloadCsvBtn" download>Download CSV</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="resetDemoBtn">New video</button>
+          </div>
+        </div>
+
+        <div class="video-shell">
+          <video id="outputVideo" controls playsinline preload="metadata"></video>
+        </div>
+
+        <div class="video-footer">
+          <div class="legend-inline">
+            {% for zone in zones %}
+            <span class="legend-item">
+              <span class="zone-dot zone-dot-{{ zone.key }}" aria-hidden="true"></span>
+              {{ zone.label }} ({{ zone.range_label }})
+            </span>
+            {% endfor %}
+            <span class="legend-item">
+              <span class="zone-dot zone-dot-unreliable" aria-hidden="true"></span>
+              Unreliable
+            </span>
+          </div>
+        </div>
+        <div class="meta-bar" id="videoMetaBar"></div>
+      </div>
+
+      <div class="panel mt-24" style="margin-top: 18px;">
+        <div class="panel-header">
+          <span class="panel-title">Results Table</span>
+          <div class="table-toolbar" role="group" aria-label="Filter results by zone">
+            <button type="button" class="filter-btn active" data-zone-filter="all">All</button>
+            <button type="button" class="filter-btn" data-zone-filter="very_close">Very Close</button>
+            <button type="button" class="filter-btn" data-zone-filter="medium">Medium</button>
+            <button type="button" class="filter-btn" data-zone-filter="far">Far</button>
+            <button type="button" class="filter-btn" data-zone-filter="unreliable">Unreliable</button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Class</th>
+                <th>Nearest (approx.)</th>
+                <th>Avg. (approx.)</th>
+                <th>Zone / Status</th>
+                <th>Frames</th>
+                <th>Time</th>
+                <th>Conf.</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+        <div class="empty-state hidden" id="resultsEmptyState">No objects match this filter.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== OPEN CAMERA MODE ==================== -->
+<section class="section-tight hidden" id="cameraModePanel" role="tabpanel" aria-labelledby="tabCamera">
+  <div class="container demo-layout">
+    <div class="alert-banner hidden" id="camAlertBanner" role="alert">
+      <div class="alert-banner-left">
+        <span class="alert-indicator" aria-hidden="true"></span>
+        <div>
+          <p class="alert-title" id="camAlertTitle">Proximity Alert</p>
+          <p class="alert-desc" id="camAlertDesc">Object within alert limit.</p>
+        </div>
+      </div>
+      <div class="alert-actions">
+        <span class="mono" style="font-size: 0.78rem; font-weight: 700;" id="camAlertLimitTag">&le; {{ "%.2f"|format(default_camera_alert_limit) }} m</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Live Camera (Face &middot; Person &middot; Phone)</span>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <span class="pending-hint hidden" id="camPendingChip"></span>
+          <span class="status-pill" id="camStatusPill">
+            <span class="status-dot" id="camStatusDot" aria-hidden="true"></span>
+            <span id="camStatusText">Off</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="camera-stage" id="cameraStage">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+        <canvas id="cameraOverlay"></canvas>
+        <div class="camera-placeholder" id="cameraPlaceholder">
+          <strong>Camera is off</strong>
+          <p>Click <strong>Start</strong> to detect Face, Person, and Phone live.</p>
+        </div>
+      </div>
+
+      <div class="camera-controls-bar">
+        <div class="camera-btn-group">
+          <button type="button" class="btn btn-primary" id="camStartBtn">Start</button>
+          <button type="button" class="btn btn-secondary" id="camStopBtn" disabled>Stop</button>
+          <button type="button" class="btn btn-dark" id="camCalibrateBtn" disabled>Calibrate (0.5 m)</button>
+        </div>
+        <div class="camera-btn-group">
+          <button type="button" class="btn btn-secondary btn-sm" id="camBeepToggleBtn" aria-pressed="true">Beep: On</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="camTestBeepBtn">Test</button>
+        </div>
+      </div>
+
+      <div class="privacy-note">
+        <span>Detection only (no face recognition) &middot; Frames never saved</span>
+        <span id="camLatencyText">Latency: —</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-body">
+        <div class="camera-settings-grid">
+          <div class="form-field">
+            <label class="field-label" for="camFocalLength">Focal Length (px)</label>
+            <div class="range-row">
+              <input type="number" id="camFocalLength" class="field-input tabular" value="{{ default_focal_length }}" min="50" max="10000" step="10" style="flex: 1;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="camResetFocalBtn">Reset</button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="camAlertLimit">Alert Limit (m)</label>
+            <div class="range-row">
+              <input type="range" id="camAlertLimitSlider" min="0.1" max="5.0" step="0.05" value="{{ default_camera_alert_limit }}" aria-label="Alert limit slider" />
+              <input type="number" id="camAlertLimit" class="field-input tabular" value="{{ "%.2f"|format(default_camera_alert_limit) }}" min="0.1" max="5.0" step="0.05" />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <span class="field-label">Tip</span>
+            <p class="field-help">Hold phone upright toward the camera for ~1s. Use Face distance when close.</p>
+          </div>
+        </div>
+
+        <div class="calibration-box">
+          <div>
+            <strong style="font-size: 0.9rem; color: #1e3a8a;">0.5 m Face Calibration</strong>
+            <p>Hold face 0.5 m away, centered, then click <strong>Calibrate (0.5 m)</strong> &mdash; <span class="mono">pixel_width &times; 0.5 / 0.15</span>.</p>
+          </div>
+          <span class="mono" style="font-size: 0.78rem; color: #1d4ed8;" id="camCalibFormula">Default 800 px</span>
+        </div>
+
+        <div class="calibration-status hidden" id="camCalibStatus" role="status" aria-live="polite"></div>
+        <div class="form-error hidden" id="camErrorBox" role="alert"></div>
+      </div>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <p class="summary-label">Objects</p>
+        <p class="summary-value tabular" id="camSummaryCount">0</p>
+        <p class="summary-note" id="camSummaryPending">Live confirmed</p>
+      </div>
+      <div class="summary-card accent-cyan">
+        <p class="summary-label">Nearest (approx.)</p>
+        <p class="summary-value tabular" id="camSummaryNearest">—</p>
+        <p class="summary-note" id="camSummaryNearestNote">10-frame avg.</p>
+      </div>
+      <div class="summary-card accent-red">
+        <p class="summary-label">Alerts</p>
+        <p class="summary-value tabular" id="camSummaryAlerts">0</p>
+        <p class="summary-note" id="camSummaryAlertsNote">Limit: &le; {{ "%.2f"|format(default_camera_alert_limit) }} m</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Live Detections</span>
+        <span class="panel-subtitle">Face 0.15 m &middot; Phone 0.075 m &middot; Person 0.5 m</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Track</th>
+              <th>Conf.</th>
+              <th>Width</th>
+              <th>Distance (approx.)</th>
+              <th>Frames</th>
+            </tr>
+          </thead>
+          <tbody id="camTableBody"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="camEmptyState">Start the camera to begin live detection.</div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/demo.js"></script>
+{% endblock %}

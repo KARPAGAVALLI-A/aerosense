@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <p class="eyebrow">Technology</p>
+    <h1 class="page-title">From Detection to Distance Awareness</h1>
+    <p class="lead">Transparent architecture, pinhole math, use cases, and prototype limits.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container stack">
+    <div class="pipeline-strip">
+      <div class="pipe-node"><span>01</span><strong>Video / Image Input</strong></div>
+      <div class="pipe-node"><span>02</span><strong>OpenCV</strong></div>
+      <div class="pipe-node accent-cyan"><span>03</span><strong>YOLO11s + YuNet</strong></div>
+      <div class="pipe-node"><span>04</span><strong>Distance Estimation</strong></div>
+      <div class="pipe-node"><span>05</span><strong>ByteTrack</strong></div>
+      <div class="pipe-node"><span>06</span><strong>Proximity Zones</strong></div>
+      <div class="pipe-node accent-red"><span>07</span><strong>Alerts</strong></div>
+      <div class="pipe-node accent-cyan"><span>08</span><strong>Dashboard</strong></div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 10px;">
+      <div class="stack" style="gap: 18px;">
+        <div class="formula-card">
+          <p class="eyebrow" style="margin-bottom: 8px;">Monocular Formula</p>
+          <p class="formula-eq">Distance (m) = focal_px &times; real_width_m / box_px</p>
+          <p class="formula-sub">0.5 m Calibration: focal_px = pixel_width &times; 0.5 / 0.15</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Equation Check</span>
+            <span class="panel-subtitle">Calculator only</span>
+          </div>
+          <div class="panel-body">
+            <div class="calc-grid">
+              <div class="form-field">
+                <label class="field-label" for="calcClass">Class</label>
+                <select id="calcClass" class="field-input">
+                  {% for cls in classes %}
+                  <option value="{{ cls.real_width_m }}">{{ cls.label }} ({{ cls.real_width_m }} m)</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="calcFocal">Focal (px)</label>
+                <input type="number" id="calcFocal" class="field-input tabular" value="{{ default_focal_length }}" min="50" max="10000" step="10" />
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="calcBoxWidth">Box (px)</label>
+                <input type="number" id="calcBoxWidth" class="field-input tabular" value="100" min="1" max="4000" step="1" />
+              </div>
+            </div>
+            <div class="calc-output" aria-live="polite">
+              <span class="calc-result-num" id="calcResult">~1.2 m</span>
+              <span class="zone-badge zone-badge-very_close" id="calcZoneBadge">Very Close</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack" style="gap: 18px;">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Assumed Object Widths</span>
+            <span class="panel-subtitle">Meters</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <tbody>
+                {% for cls in classes %}
+                <tr>
+                  <td><strong>{{ cls.label }}</strong></td>
+                  <td class="mono tabular" style="text-align: right;">{{ cls.real_width_m }} m</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Proximity Thresholds</span>
+            <span class="panel-subtitle">Upload &amp; Image</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <tbody>
+                {% for zone in zones %}
+                <tr>
+                  <td>
+                    <span class="zone-badge zone-badge-{{ zone.key }}">
+                      <span class="zone-dot zone-dot-{{ zone.key }}" aria-hidden="true"></span>
+                      {{ zone.label }}
+                    </span>
+                  </td>
+                  <td class="mono tabular" style="text-align: right;">{{ zone.range_label }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 10px;">
+      <div class="card">
+        <p class="eyebrow">Limitations</p>
+        <ul class="compact-list">
+          <li class="compact-chip warn">Monocular approx. (not LiDAR depth)</li>
+          <li class="compact-chip warn">Fixed width priors per class</li>
+          <li class="compact-chip warn">Orientation &amp; steep angle bias</li>
+          <li class="compact-chip warn">Edge / partial boxes unreliable</li>
+          <li class="compact-chip warn">Webcam ≠ physical drone hardware</li>
+        </ul>
+      </div>
+      <div class="card">
+        <p class="eyebrow">Roadmap</p>
+        <ul class="compact-list">
+          <li class="compact-chip next">EXIF &amp; checkerboard calibration</li>
+          <li class="compact-chip next">Altitude &amp; gimbal telemetry fusion</li>
+          <li class="compact-chip next">Stereo / metric depth models</li>
+          <li class="compact-chip next">Aerial dataset fine-tuning</li>
+          <li class="compact-chip next">Edge TensorRT deployment</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/tech.js"></script>
+{% endblock %}

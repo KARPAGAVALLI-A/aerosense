@@ -1,0 +1,598 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero" style="padding: 28px 0 22px;">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">Unified Optical Dashboard</p>
+        <h1 class="page-title">Calibration &amp; Distance Estimation</h1>
+        <p class="lead">Calibrate your camera lens with the guided AR viewfinder and test approximate monocular distances live using the exact same focal length.</p>
+      </div>
+      <div class="btn-group">
+        <span class="zone-badge" id="calActiveBadge" style="background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-text);">
+          Active: {{ default_focal_length }} px
+        </span>
+        <a href="/live" class="btn btn-cyan btn-sm">Open Live Camera &rarr;</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+
+    <!-- 3-Step Visual Progress Rail -->
+    <div class="cal-steps-rail" aria-label="Calibration steps">
+      <div class="cal-step active" id="stepDot1">
+        <span class="cal-step-num">1</span>
+        <div>
+          <strong>Start Camera</strong>
+          <small>Grant browser access</small>
+        </div>
+      </div>
+      <div class="cal-step-line"></div>
+      <div class="cal-step" id="stepDot2">
+        <span class="cal-step-num">2</span>
+        <div>
+          <strong>Align at <span id="stepDistLbl">0.5 m</span></strong>
+          <small>Center inside oval guide</small>
+        </div>
+      </div>
+      <div class="cal-step-line"></div>
+      <div class="cal-step" id="stepDot3">
+        <span class="cal-step-num">3</span>
+        <div>
+          <strong>Lock &amp; Apply</strong>
+          <small>Saves straight to SQLite</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Interactive Studio -->
+    <div class="cal-studio-grid">
+
+      <!-- LEFT: Guided AR Viewfinder -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Guided AR Viewfinder</span>
+          <span class="status-pill"><span class="status-dot" id="calLiveDot"></span><span id="calLiveText">Standby</span></span>
+        </div>
+
+        <div class="cal-viewfinder-wrap">
+          <video id="calVideo" class="mirrored" autoplay playsinline muted></video>
+
+          <!-- Optical HUD Overlay (SVG Reticle + Face Oval + Corner Brackets) -->
+          <svg class="cal-hud-svg" id="calHudSvg" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <!-- Outer corner brackets -->
+            <g class="hud-brackets" fill="none" stroke-width="3">
+              <path d="M28 74 V28 H74" />
+              <path d="M566 28 H612 V74" />
+              <path d="M28 406 V452 H74" />
+              <path d="M566 452 H612 V406" />
+            </g>
+            <!-- Subtle crosshair -->
+            <g class="hud-cross" stroke-width="1.2" stroke-dasharray="5 5">
+              <line x1="320" y1="70" x2="320" y2="410" />
+              <line x1="120" y1="240" x2="520" y2="240" />
+            </g>
+            <!-- Alignment target guide (oval for Face, rounded rect for Phone/A4) -->
+            <ellipse id="hudGuideOval" cx="320" cy="235" rx="95" ry="125" fill="none" stroke-width="2.5" stroke-dasharray="10 6" />
+            <rect id="hudGuideRect" x="235" y="135" width="170" height="200" rx="14" fill="none" stroke-width="2.5" stroke-dasharray="10 6" class="hidden" />
+            <!-- Pulse lock ring -->
+            <circle id="hudLockRing" cx="320" cy="235" r="145" fill="none" stroke-width="2" opacity="0" />
+          </svg>
+
+          <!-- Distance guide chip inside HUD -->
+          <div class="cal-hud-chip mono" id="calHudChip">Hold face straight &middot; 0.5 m</div>
+
+          <div class="camera-placeholder" id="calPlaceholder">
+            <div class="cal-ph-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="3" />
+                <line x1="12" y1="2" x2="12" y2="6" />
+                <line x1="12" y1="18" x2="12" y2="22" />
+                <line x1="2" y1="12" x2="6" y2="12" />
+                <line x1="18" y1="12" x2="22" y2="12" />
+              </svg>
+            </div>
+            <strong>Optical Viewfinder Ready</strong>
+            <p>Start your webcam, center your face inside the alignment oval at arm&rsquo;s length (0.5 m), and capture a calibration lock.</p>
+          </div>
+        </div>
+
+        <div class="camera-controls-bar" style="gap: 10px;">
+          <div class="btn-group">
+            <button type="button" class="btn btn-primary" id="calStartBtn">Start Camera</button>
+            <button type="button" class="btn btn-cyan" id="calRunBtn" disabled>Capture &amp; Lock</button>
+            <button type="button" class="btn btn-danger btn-sm" id="calStopBtn" disabled>Stop</button>
+          </div>
+          <span class="mono" style="font-size: 0.72rem; color: var(--ink-muted);">Frames processed in RAM &middot; never saved</span>
+        </div>
+
+        <div class="calibration-status hidden" id="calStatus" role="status" style="margin: 0 18px 18px;"></div>
+      </div>
+
+      <!-- RIGHT: Live Lens Profile + Interactive FOV Cone Diagram -->
+      <div class="stack" style="gap: 16px;">
+
+        <!-- Active Lens Profile Card -->
+        <div class="cal-profile-card">
+          <div class="cal-profile-top">
+            <span class="cal-profile-eyebrow">Active Lens Profile</span>
+            <span class="cal-quality-pill" id="calQualityPill">{% if default_focal_length == 800 %}Default{% else %}Calibrated{% endif %}</span>
+          </div>
+          <div class="cal-profile-nums">
+            <div>
+              <span class="cal-big-num tabular" id="calResultNum">{{ default_focal_length }}</span>
+              <span class="cal-unit">px</span>
+            </div>
+            <div class="cal-fov-meta">
+              <div><small>Est. Horizontal FOV</small><strong class="mono tabular" id="calFovVal">—</strong></div>
+              <div><small>Camera Stability</small><strong class="mono tabular" id="calStabilityVal">No samples</strong></div>
+            </div>
+          </div>
+          <div class="cal-profile-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="calApplyBtn">Apply to Entire App</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="calResetBtn">Reset 800 px</button>
+          </div>
+        </div>
+
+        <!-- Interactive SVG Optical Field-of-View Cone -->
+        <div class="panel">
+          <div class="panel-header" style="padding: 12px 18px;">
+            <span class="panel-title">Live Optical Field of View</span>
+            <span class="panel-subtitle">Top-down lens geometry</span>
+          </div>
+          <div class="cal-cone-wrap">
+            <svg id="fovConeSvg" viewBox="0 0 420 185" class="fov-cone-svg" aria-label="Interactive field of view cone diagram">
+              <defs>
+                <linearGradient id="coneGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+                  <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.45" />
+                  <stop offset="100%" stop-color="var(--primary)" stop-opacity="0.06" />
+                </linearGradient>
+              </defs>
+              <!-- Range reference ticks -->
+              <line x1="56" y1="92" x2="395" y2="92" stroke="var(--border-strong)" stroke-dasharray="4 4" stroke-width="1" />
+              <line x1="165" y1="18" x2="165" y2="166" stroke="var(--border)" stroke-width="1" />
+              <line x1="275" y1="18" x2="275" y2="166" stroke="var(--border)" stroke-width="1" />
+              <line x1="380" y1="18" x2="380" y2="166" stroke="var(--border)" stroke-width="1" />
+              <!-- Dynamic FOV cone polygon -->
+              <polygon id="fovConePoly" points="56,92 380,26 380,158" fill="url(#coneGrad)" stroke="var(--primary)" stroke-width="2" />
+              <!-- Camera lens housing -->
+              <rect x="20" y="72" width="32" height="40" rx="7" fill="var(--surface-elevated)" stroke="var(--primary)" stroke-width="2" />
+              <circle cx="54" cy="92" r="7" fill="var(--primary)" />
+              <!-- Target marker positioned at chosen distance -->
+              <circle id="fovTargetDot" cx="165" cy="92" r="6" fill="var(--primary-comp)" stroke="#fff" stroke-width="2" />
+              <text id="fovTargetLbl" x="165" y="176" text-anchor="middle" fill="var(--ink-muted)" font-family="JetBrains Mono, monospace" font-size="10">Target</text>
+              <text id="fovAngleLbl" x="88" y="42" fill="var(--primary-text)" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">FOV 44°</text>
+              <text x="165" y="14" text-anchor="middle" fill="var(--ink-muted)" font-family="JetBrains Mono, monospace" font-size="9">Near</text>
+              <text x="275" y="14" text-anchor="middle" fill="var(--ink-muted)" font-family="JetBrains Mono, monospace" font-size="9">Mid</text>
+              <text x="380" y="14" text-anchor="middle" fill="var(--ink-muted)" font-family="JetBrains Mono, monospace" font-size="9">Far</text>
+            </svg>
+          </div>
+          <div class="cal-quick-presets">
+            <span class="field-label" style="margin-right: 6px;">Guide Shape:</span>
+            <button type="button" class="filter-btn active" data-guide="face">Face (0.5 m)</button>
+            <button type="button" class="filter-btn" data-guide="phone">Phone</button>
+            <button type="button" class="filter-btn" data-guide="a4">A4 Sheet</button>
+          </div>
+        </div>
+
+        <!-- Multi-Sample Calibration Log (for precision averaging) -->
+        <div class="panel">
+          <div class="panel-header" style="padding: 12px 18px;">
+            <span class="panel-title">Calibration Samples</span>
+            <span class="panel-subtitle" id="calSampleCount">Take 3+ captures for best accuracy</span>
+          </div>
+          <div class="panel-body" style="padding: 12px 18px;">
+            <div class="cal-samples-list" id="calSamplesList">
+              <span class="field-help">Captured focal lengths will appear here. AeroSense automatically averages multiple locks.</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ==================== INTEGRATED DISTANCE ESTIMATION PANEL ==================== -->
+    <div class="grid-2" id="distanceSection" style="gap: 18px; align-items: stretch;">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Live Distance Estimation</span>
+          <span class="panel-subtitle">Auto-synced with focal length above</span>
+        </div>
+        <div class="panel-body stack" style="gap: 16px;">
+          <div class="grid-2" style="gap: 12px;">
+            <div class="form-field">
+              <label class="field-label" for="distClassSelect">Object Class</label>
+              <select id="distClassSelect" class="field-input">
+                {% for cls in classes %}
+                <option value="{{ cls.real_width_m }}" data-cls-label="{{ cls.label }}">{{ cls.label }} ({{ cls.real_width_m }} m)</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="distBoxWidth">Box Width (px)</label>
+              <div class="range-row">
+                <input type="range" id="distBoxSlider" min="15" max="800" step="1" value="140" />
+                <input type="number" id="distBoxWidth" class="field-input tabular" value="140" min="1" max="4000" step="1" style="width: 82px;" />
+              </div>
+            </div>
+          </div>
+
+          <div class="calc-output" aria-live="polite" style="padding: 16px 18px;">
+            <div>
+              <small class="summary-label" style="display: block; margin-bottom: 2px;">Estimated Distance (<span id="distSyncFocal">{{ default_focal_length }}</span> px)</small>
+              <span class="calc-result-num tabular" id="distResultVal">approx. 0.86 m</span>
+            </div>
+            <span class="zone-badge zone-badge-very_close" id="distZoneBadge">Very Close</span>
+          </div>
+
+          <div>
+            <div class="dv-scale" style="margin: 0 0 6px 0;">
+              <span>0</span>
+              <span>{{ zones[0].max_m | round(1) }} m</span>
+              <span>{{ zones[1].max_m | round(1) }} m</span>
+              <span>{{ (zones[1].max_m + 10) | round(1) }} m+</span>
+            </div>
+            <div class="dv-track" style="height: 16px;">
+              <span class="dv-marker" id="distRangeMarker" style="left: 10%; background: #ef4444; color: #ef4444;"></span>
+            </div>
+          </div>
+          <p class="field-help">Calculator uses your calibrated focal length and saved object widths (approximate monocular estimate — not LiDAR).</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Proximity Zones &amp; Reliability Rules</span>
+          <span class="panel-subtitle">Synced with Settings</span>
+        </div>
+        <div class="panel-body stack" style="gap: 12px;">
+          {% for zone in zones %}
+          <div class="card" style="padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: none;">
+            <span class="zone-badge zone-badge-{{ zone.key }}">
+              <span class="zone-dot zone-dot-{{ zone.key }}"></span>
+              {{ zone.label }}
+            </span>
+            <strong class="mono tabular">{{ zone.range_label }}</strong>
+          </div>
+          {% endfor %}
+
+          <ul class="compact-list" style="margin-top: 4px;">
+            <li class="compact-chip warn">Frame-edge boxes &rarr; Distance not reliable</li>
+            <li class="compact-chip warn">Partial-body person &rarr; Distance not reliable</li>
+            <li class="compact-chip next">{{ smoothing_window }}-frame rolling average smoothing</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Advanced Manual Tuning (keeps main screen sleek & clutter-free) -->
+    <details class="panel cal-advanced-details">
+      <summary class="panel-header" style="cursor: pointer; list-style: none;">
+        <span class="panel-title">Advanced Manual Tuning &amp; Math Reference</span>
+        <span class="panel-subtitle">Optional — click to expand</span>
+      </summary>
+      <div class="panel-body">
+        <div class="grid-3">
+          <div class="form-field">
+            <label class="field-label" for="manPixelW">Detected Width (px)</label>
+            <input type="number" id="manPixelW" class="field-input tabular" value="240" min="1" max="5000" />
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="manDistM">Measured Distance (m)</label>
+            <input type="number" id="manDistM" class="field-input tabular" value="0.5" min="0.1" step="0.1" />
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="manRealW">Known Width (m)</label>
+            <input type="number" id="manRealW" class="field-input tabular" value="0.15" min="0.01" step="0.01" />
+          </div>
+        </div>
+        <div class="cal-math-footnote mono">
+          <span>Pinhole relation: <code>f = pixel_width &times; distance_m / real_width_m</code></span>
+          <strong id="manResult" style="color: var(--primary-text);">800.0 px</strong>
+        </div>
+      </div>
+    </details>
+
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const vid = document.getElementById("calVideo");
+    const ph = document.getElementById("calPlaceholder");
+    const startBtn = document.getElementById("calStartBtn");
+    const runBtn = document.getElementById("calRunBtn");
+    const stopBtn = document.getElementById("calStopBtn");
+    const applyBtn = document.getElementById("calApplyBtn");
+    const resetBtn = document.getElementById("calResetBtn");
+    const status = document.getElementById("calStatus");
+    const liveDot = document.getElementById("calLiveDot");
+    const liveText = document.getElementById("calLiveText");
+    const activeBadge = document.getElementById("calActiveBadge");
+    const resultNum = document.getElementById("calResultNum");
+    const fovVal = document.getElementById("calFovVal");
+    const stabilityVal = document.getElementById("calStabilityVal");
+    const qualityPill = document.getElementById("calQualityPill");
+    const samplesList = document.getElementById("calSamplesList");
+    const sampleCount = document.getElementById("calSampleCount");
+    const hudChip = document.getElementById("calHudChip");
+    const hudOval = document.getElementById("hudGuideOval");
+    const hudRect = document.getElementById("hudGuideRect");
+    const hudLockRing = document.getElementById("hudLockRing");
+    const step1 = document.getElementById("stepDot1");
+    const step2 = document.getElementById("stepDot2");
+    const step3 = document.getElementById("stepDot3");
+    const stepDistLbl = document.getElementById("stepDistLbl");
+
+    const px = document.getElementById("manPixelW");
+    const dist = document.getElementById("manDistM");
+    const real = document.getElementById("manRealW");
+    const manResult = document.getElementById("manResult");
+
+    // Integrated Distance Estimation controls (live-synced with calibration focal length)
+    const distCls = document.getElementById("distClassSelect");
+    const distBoxSlider = document.getElementById("distBoxSlider");
+    const distBoxWidth = document.getElementById("distBoxWidth");
+    const distSyncFocal = document.getElementById("distSyncFocal");
+    const distResultVal = document.getElementById("distResultVal");
+    const distZoneBadge = document.getElementById("distZoneBadge");
+    const distRangeMarker = document.getElementById("distRangeMarker");
+
+    const canvas = document.createElement("canvas");
+    let stream = null;
+    let currentFocal = Number(window.AeroSenseSettings?.focal_length_px) || Number(resultNum.textContent) || 800;
+    const captures = [];
+
+    function updateDistanceEstimator() {
+      if (!distCls || !distBoxWidth || !distResultVal) return;
+      const realW = Math.max(0.01, Number(distCls.value) || 0.5);
+      const boxW = Math.max(1, Number(distBoxWidth.value) || 1);
+      const f = Math.max(50, Number(currentFocal) || 800);
+      const dM = (f * realW) / boxW;
+      if (distSyncFocal) distSyncFocal.textContent = f % 1 === 0 ? String(Math.round(f)) : f.toFixed(1);
+      distResultVal.textContent = window.AeroSenseFormatDist
+        ? window.AeroSenseFormatDist(dM, { decimals: 2, prefix: "approx. " })
+        : `approx. ${dM.toFixed(2)} m`;
+
+      const { veryCloseMaxM, mediumMaxM } = window.AeroSenseZoneLimits
+        ? window.AeroSenseZoneLimits()
+        : { veryCloseMaxM: 5.0, mediumMaxM: 15.0 };
+
+      let zoneKey = "far";
+      let zoneLabel = "Far";
+      let color = "#10b981";
+      let pct = 60;
+      if (dM <= veryCloseMaxM) {
+        zoneKey = "very_close";
+        zoneLabel = "Very Close";
+        color = "#ef4444";
+        pct = (dM / Math.max(0.5, veryCloseMaxM)) * 20;
+      } else if (dM <= mediumMaxM) {
+        zoneKey = "medium";
+        zoneLabel = "Medium";
+        color = "#f59e0b";
+        pct = 20 + ((dM - veryCloseMaxM) / Math.max(0.5, mediumMaxM - veryCloseMaxM)) * 40;
+      } else {
+        pct = Math.min(98, 60 + ((dM - mediumMaxM) / 10) * 40);
+      }
+      distZoneBadge.className = `zone-badge zone-badge-${zoneKey}`;
+      distZoneBadge.textContent = zoneLabel;
+      if (distRangeMarker) {
+        distRangeMarker.style.left = `${Math.max(2, Math.min(98, pct)).toFixed(1)}%`;
+        distRangeMarker.style.background = color;
+        distRangeMarker.style.color = color;
+      }
+    }
+
+    const GUIDES = {
+      face: { label: "Hold face straight · 0.5 m", dist: 0.5, width: 0.15, oval: true },
+      phone: { label: "Hold phone vertically · 0.4 m", dist: 0.4, width: 0.075, oval: false },
+      a4: { label: "Hold A4 sheet flat · 0.6 m", dist: 0.6, width: 0.21, oval: false },
+    };
+
+    function showStatus(msg, isErr) {
+      status.textContent = msg;
+      status.classList.toggle("is-error", !!isErr);
+      status.classList.remove("hidden");
+    }
+
+    function updateFovDiagram(focalPx) {
+      const f = Math.max(50, Math.min(10000, Number(focalPx) || 800));
+      const frameW = 640;
+      const fovDeg = (2 * Math.atan(frameW / (2 * f)) * 180) / Math.PI;
+      fovVal.textContent = `${fovDeg.toFixed(1)}°`;
+
+      // Map FOV (15°..110°) smoothly to cone half-height (18..76 px)
+      const halfH = Math.max(18, Math.min(76, (fovDeg / 95) * 68));
+      const poly = document.getElementById("fovConePoly");
+      const angleLbl = document.getElementById("fovAngleLbl");
+      if (poly) poly.setAttribute("points", `56,92 380,${(92 - halfH).toFixed(1)} 380,${(92 + halfH).toFixed(1)}`);
+      if (angleLbl) angleLbl.textContent = `FOV ${fovDeg.toFixed(0)}°`;
+
+      const targetDist = Math.max(0.1, Number(dist.value) || 0.5);
+      const tx = Math.max(105, Math.min(370, 80 + targetDist * 140));
+      document.getElementById("fovTargetDot")?.setAttribute("cx", String(tx));
+      const tLbl = document.getElementById("fovTargetLbl");
+      if (tLbl) {
+        tLbl.setAttribute("x", String(tx));
+        tLbl.textContent = `${targetDist} m`;
+      }
+    }
+
+    function setDisplayedFocal(f, label) {
+      currentFocal = Number(Number(f).toFixed(1));
+      resultNum.textContent = currentFocal % 1 === 0 ? String(Math.round(currentFocal)) : currentFocal.toFixed(1);
+      if (label) qualityPill.textContent = label;
+      updateFovDiagram(currentFocal);
+      updateDistanceEstimator();
+    }
+
+    function renderCaptures() {
+      if (!captures.length) return;
+      const mean = captures.reduce((a, b) => a + b.f, 0) / captures.length;
+      const spread = Math.max(...captures.map((c) => c.f)) - Math.min(...captures.map((c) => c.f));
+      setDisplayedFocal(mean, captures.length >= 3 && spread < 45 ? "High Precision" : "Locked");
+      stabilityVal.textContent = captures.length > 1 ? `±${(spread / 2).toFixed(0)} px` : "1 lock";
+      sampleCount.textContent = `${captures.length} lock(s) · Mean ${mean.toFixed(1)} px`;
+      samplesList.innerHTML = captures
+        .map((c, i) => `<span class="cal-sample-chip mono">#${i + 1}: <strong>${c.f.toFixed(1)} px</strong> (${c.w.toFixed(0)}px face)</span>`)
+        .join("");
+    }
+
+    function calcManual() {
+      const f = (Math.max(1, +px.value || 1) * Math.max(0.05, +dist.value || 0.5)) / Math.max(0.01, +real.value || 0.15);
+      manResult.textContent = `${f.toFixed(1)} px`;
+      if (captures.length === 0) setDisplayedFocal(f, "Manual");
+      else updateFovDiagram(currentFocal);
+    }
+    [px, dist, real].forEach((el) => el.addEventListener("input", calcManual));
+
+    // Guide shape selector
+    document.querySelectorAll("[data-guide]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = GUIDES[btn.dataset.guide] || GUIDES.face;
+        document.querySelectorAll("[data-guide]").forEach((b) => b.classList.toggle("active", b === btn));
+        hudChip.textContent = g.label;
+        stepDistLbl.textContent = `${g.dist} m`;
+        dist.value = String(g.dist);
+        real.value = String(g.width);
+        hudOval.classList.toggle("hidden", !g.oval);
+        hudRect.classList.toggle("hidden", g.oval);
+        updateFovDiagram(currentFocal);
+      });
+    });
+
+    startBtn.addEventListener("click", async () => {
+      try {
+        const prefCam = window.AeroSenseSettings?.preferred_camera_id || "";
+        const videoConstraint = prefCam
+          ? { deviceId: { exact: prefCam }, width: { ideal: 640 }, height: { ideal: 480 } }
+          : { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } };
+        stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: false });
+        vid.srcObject = stream;
+        await vid.play();
+        ph.classList.add("hidden");
+        liveDot.className = "status-dot live";
+        liveText.textContent = "Live";
+        startBtn.disabled = true;
+        runBtn.disabled = false;
+        stopBtn.disabled = false;
+        step1.classList.add("done");
+        step2.classList.add("active");
+      } catch (e) {
+        showStatus("Camera permission denied or unavailable: " + (e.message || e), true);
+      }
+    });
+
+    stopBtn.addEventListener("click", () => {
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+      vid.srcObject = null;
+      ph.classList.remove("hidden");
+      liveDot.className = "status-dot";
+      liveText.textContent = "Standby";
+      startBtn.disabled = false;
+      runBtn.disabled = true;
+      stopBtn.disabled = true;
+    });
+
+    runBtn.addEventListener("click", () => {
+      if (!vid.videoWidth) return;
+      canvas.width = vid.videoWidth;
+      canvas.height = vid.videoHeight;
+      canvas.getContext("2d").drawImage(vid, 0, 0);
+      runBtn.disabled = true;
+      runBtn.textContent = "Locking...";
+      canvas.toBlob(async (blob) => {
+        try {
+          const fd = new FormData();
+          fd.append("frame", blob, "cal.jpg");
+          const resp = await fetch("/api/camera/calibrate", { method: "POST", body: fd });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) throw new Error(data.detail || "Face not detected clearly — center inside oval.");
+          px.value = data.face_width_px;
+          captures.push({ f: Number(data.focal_length_px), w: Number(data.face_width_px) });
+          renderCaptures();
+
+          // Visual lock flash on reticle
+          hudLockRing.setAttribute("opacity", "0.95");
+          hudOval.classList.add("locked");
+          setTimeout(() => {
+            hudLockRing.setAttribute("opacity", "0");
+            hudOval.classList.remove("locked");
+          }, 900);
+
+          step2.classList.add("done");
+          step3.classList.add("active");
+          showStatus(`Locked sample #${captures.length}: ${data.focal_length_px} px. Click "Apply to Entire App" to save.`, false);
+        } catch (err) {
+          showStatus(err.message || "Calibration failed.", true);
+        } finally {
+          runBtn.disabled = false;
+          runBtn.textContent = "Capture & Lock";
+        }
+      }, "image/jpeg", 0.85);
+    });
+
+    applyBtn.addEventListener("click", async () => {
+      try {
+        const resp = await fetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ focal_length_px: Math.max(50, Math.min(10000, currentFocal)) }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.detail || "Could not save focal length.");
+        window.AeroSenseUpdateSettings?.(data.settings);
+        activeBadge.textContent = `Active: ${data.settings.focal_length_px} px`;
+        step3.classList.add("done");
+        showStatus(`Saved ${data.settings.focal_length_px} px to SQLite — active across Image, Video & Live Camera.`, false);
+      } catch (err) {
+        showStatus(err.message || "Save failed.", true);
+      }
+    });
+
+    resetBtn.addEventListener("click", async () => {
+      captures.length = 0;
+      samplesList.innerHTML = '<span class="field-help">Captured focal lengths will appear here. AeroSense automatically averages multiple locks.</span>';
+      sampleCount.textContent = "Take 3+ captures for best accuracy";
+      stabilityVal.textContent = "Default";
+      setDisplayedFocal(800, "Default");
+      const resp = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ focal_length_px: 800 }),
+      });
+      if (resp.ok) {
+        const d = await resp.json();
+        window.AeroSenseUpdateSettings?.(d.settings);
+        activeBadge.textContent = "Active: 800 px";
+        showStatus("Reset active focal length to default 800 px.", false);
+      }
+    });
+
+    distCls?.addEventListener("change", updateDistanceEstimator);
+    distBoxSlider?.addEventListener("input", () => {
+      distBoxWidth.value = distBoxSlider.value;
+      updateDistanceEstimator();
+    });
+    distBoxWidth?.addEventListener("input", () => {
+      const v = Math.max(15, Math.min(800, Number(distBoxWidth.value) || 140));
+      if (distBoxSlider) distBoxSlider.value = String(v);
+      updateDistanceEstimator();
+    });
+
+    updateFovDiagram(currentFocal);
+    updateDistanceEstimator();
+    window.addEventListener("beforeunload", () => {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    });
+  })();
+</script>
+{% endblock %}

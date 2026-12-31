@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page_title }}</title>
+  <meta name="description" content="AeroSense: AI-powered drone video object detection, distance estimation, ByteTrack tracking, and real-time proximity alerts." />
+  <script>
+    window.AeroSenseSettings = {{ app_settings | tojson }};
+    (function () {
+      var s = window.AeroSenseSettings || {};
+      var theme = s.theme === "light" ? "light" : "dark";
+      var primary = /^#[0-9a-fA-F]{6}$/.test(s.primary_color || "") ? s.primary_color : "#8b5cf6";
+      try {
+        var lt = localStorage.getItem("aerosense_theme");
+        if (lt === "light" || lt === "dark") theme = lt;
+        var lp = localStorage.getItem("aerosense_primary");
+        if (/^#[0-9a-fA-F]{6}$/.test(lp || "")) primary = lp;
+        if (localStorage.getItem("aerosense_sidebar") === "collapsed") {
+          document.documentElement.setAttribute("data-sidebar", "collapsed");
+        }
+      } catch (e) {}
+      document.documentElement.setAttribute("data-theme", theme);
+      // Synchronous HSL dynamic palette derivation before first paint (zero flash)
+      try {
+        var r = parseInt(primary.slice(1, 3), 16) / 255;
+        var g = parseInt(primary.slice(3, 5), 16) / 255;
+        var b = parseInt(primary.slice(5, 7), 16) / 255;
+        var max = Math.max(r, g, b), min = Math.min(r, g, b);
+        var h = 0, sat = 0, l = (max + min) / 2;
+        if (max !== min) {
+          var d = max - min;
+          sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+          else if (max === g) h = ((b - r) / d + 2) / 6;
+          else h = ((r - g) / d + 4) / 6;
+        }
+        var H = Math.round(h * 360), S = Math.round(Math.max(sat * 100, 38)), L = Math.round(l * 100);
+        var cl = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+        var hsl = function (hh, ss, ll) { return "hsl(" + ((hh + 360) % 360) + ", " + cl(ss, 20, 95) + "%, " + cl(ll, 12, 92) + "%)"; };
+        var hsla = function (hh, ss, ll, aa) { return "hsla(" + ((hh + 360) % 360) + ", " + cl(ss, 20, 95) + "%, " + cl(ll, 12, 92) + "%, " + aa + ")"; };
+        var toLin = function (c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+        var lum = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+        var root = document.documentElement.style;
+        root.setProperty("--primary", primary);
+        root.setProperty("--primary-light", hsl(H, S + 6, cl(L + 16, 50, 78)));
+        root.setProperty("--primary-dark", hsl(H, S + 4, cl(L - 15, 16, 44)));
+        root.setProperty("--primary-analog", hsl(H + 22, cl(S + 4, 42, 92), cl(L + 6, 36, 62)));
+        root.setProperty("--primary-analog-2", hsl(H - 22, cl(S + 2, 42, 90), cl(L + 10, 38, 66)));
+        root.setProperty("--primary-comp", hsl(H - 26, cl(S + 4, 44, 88), cl(L - 4, 28, 52)));
+        root.setProperty("--primary-comp-2", hsl(H + 18, cl(S + 6, 44, 90), cl(L - 10, 24, 46)));
+        root.setProperty("--primary-soft", hsla(H, S, 54, theme === "light" ? 0.13 : 0.18));
+        root.setProperty("--primary-comp-soft", hsla(H - 22, S, 52, theme === "light" ? 0.13 : 0.18));
+        root.setProperty("--primary-border", hsla(H, S, 54, theme === "light" ? 0.42 : 0.46));
+        root.setProperty("--primary-glow", hsla(H, S, 52, 0.36));
+        root.setProperty("--primary-text", theme === "light" ? hsl(H, cl(S + 8, 45, 92), cl(L - 12, 20, 38)) : hsl(H, cl(S + 10, 48, 96), cl(L + 20, 62, 84)));
+        root.setProperty("--primary-comp-text", theme === "light" ? hsl(H - 22, cl(S + 8, 45, 90), cl(L - 12, 20, 36)) : hsl(H - 22, cl(S + 8, 48, 94), cl(L + 20, 62, 84)));
+        root.setProperty("--primary-contrast", lum > 0.56 ? "#0f172a" : "#ffffff");
+        root.setProperty("--primary-comp-contrast", lum > 0.64 ? "#0f172a" : "#ffffff");
+        root.setProperty("--sidebar-active-bg", "linear-gradient(90deg, " + hsla(H, S, 52, theme === "light" ? 0.18 : 0.30) + " 0%, " + hsla(H, S, 52, 0.03) + " 100%)");
+        root.setProperty("--primary-h", String(H));
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+{% if active_page == 'home' %}
+<body class="landing-body">
+  <header class="landing-header">
+    <div class="container landing-header-inner">
+      <a href="/" class="brand" aria-label="AeroSense Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+        </span>
+        <span>AeroSense</span>
+        <span class="prototype-tag">Prototype</span>
+      </a>
+
+      <nav class="landing-nav hide-mobile" aria-label="Landing sections">
+        <a href="#about">About</a>
+        <a href="#pipeline">How It Works</a>
+        <a href="/technology">Technology</a>
+        <a href="/gallery">Samples</a>
+      </nav>
+
+      <div class="nav-right">
+        <a href="/dashboard" class="btn btn-primary btn-sm">Sign In / Dashboard &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="landing-main">
+    {% block landing_content %}{{ self.content() }}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">AeroSense <span class="prototype-tag">Prototype</span></div>
+      <span>Monocular distances are approximate &middot; Face detection only (no recognition).</span>
+      <div class="footer-links">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/analysis">AI Analysis</a>
+        <a href="/technology">Technology</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/js/main.js"></script>
+  {% block landing_scripts %}{% endblock %}
+</body>
+</html>
+{% else %}
+<body class="app-body">
+  <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+  <!-- Collapsible Left Sidebar (Desktop + Mobile Drawer) -->
+  <aside class="app-sidebar" id="appSidebar" aria-label="Primary navigation">
+    <div class="sidebar-brand-row">
+      <a href="/" class="brand" aria-label="AeroSense Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+        </span>
+        <span class="sb-text">AeroSense</span>
+      </a>
+      <button type="button" class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Collapse / Expand sidebar" aria-label="Toggle sidebar width">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <span class="sb-group">Overview</span>
+      <a href="/" class="sb-link {% if active_page == 'home' %}active{% endif %}" title="Home">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span class="sb-text">Home</span>
+      </a>
+      <a href="/dashboard" class="sb-link {% if active_page == 'dashboard' %}active{% endif %}" title="Dashboard">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span class="sb-text">Dashboard</span>
+      </a>
+
+      <span class="sb-group">Analysis</span>
+      <a href="/analysis" class="sb-link {% if active_page == 'analysis' %}active{% endif %}" title="AI Analysis Center">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span class="sb-text">AI Analysis Center</span>
+      </a>
+      <a href="/analysis?tab=image" class="sb-link" title="Image Analysis">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span class="sb-text">Image Analysis</span>
+      </a>
+      <a href="/analysis?tab=video" class="sb-link" title="Video Analysis">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span class="sb-text">Video Analysis</span>
+      </a>
+      <a href="/live" class="sb-link {% if active_page == 'live' %}active{% endif %}" title="Live Camera">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        <span class="sb-text">Live Camera</span>
+      </a>
+
+      <span class="sb-group">Intelligence</span>
+      <a href="/detection" class="sb-link {% if active_page == 'detection' %}active{% endif %}" title="Object Detection">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+        <span class="sb-text">Object Detection</span>
+      </a>
+      <a href="/tracking" class="sb-link {% if active_page == 'tracking' %}active{% endif %}" title="Object Tracking">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="7" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        <span class="sb-text">Object Tracking</span>
+      </a>
+      <a href="/alerts" class="sb-link {% if active_page == 'alerts' %}active{% endif %}" title="Proximity Alerts">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="sb-text">Proximity Alerts</span>
+      </a>
+
+      <span class="sb-group">System</span>
+      <a href="/reports" class="sb-link {% if active_page == 'reports' %}active{% endif %}" title="Analytics & Reports">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="sb-text">Analytics &amp; Reports</span>
+      </a>
+      <a href="/calibration" class="sb-link {% if active_page == 'calibration' %}active{% endif %}" title="Calibration & Range Studio">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="3" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="3" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="21" y2="12"/></svg>
+        <span class="sb-text">Calibration &amp; Range</span>
+      </a>
+      <a href="/settings" class="sb-link {% if active_page == 'settings' %}active{% endif %}" title="Dataset, Models & Settings">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="sb-text">Models &amp; Settings</span>
+      </a>
+
+      <span class="sb-group">Resources</span>
+      <a href="/gallery" class="sb-link {% if active_page == 'gallery' %}active{% endif %}" title="Demonstrations">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span class="sb-text">Demonstrations</span>
+      </a>
+      <a href="/technology" class="sb-link {% if active_page == 'technology' %}active{% endif %}" title="Technology">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span class="sb-text">Technology</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="app-shell">
+    <div class="demo-mode-banner" role="status">
+      <span>Presentation Demo Mode Active</span>
+      <a href="/gallery" style="text-decoration: underline;">Load Sample Media &rarr;</a>
+    </div>
+
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button type="button" class="nav-toggle" id="mobileMenuBtn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <line x1="2" y1="4.5" x2="16" y2="4.5" />
+            <line x1="2" y1="9" x2="16" y2="9" />
+            <line x1="2" y1="13.5" x2="16" y2="13.5" />
+          </svg>
+        </button>
+        <span class="topbar-title">{{ page_title.split('—')[0].strip() }}</span>
+        <span class="prototype-tag">Prototype</span>
+      </div>
+
+      <div class="nav-right">
+        <a href="/gallery" class="btn btn-secondary btn-sm hide-mobile">Samples</a>
+        <button type="button" class="demo-toggle" id="demoModeToggle" aria-pressed="false" title="Toggle Presentation Demo Mode">
+          <span class="demo-toggle-dot" aria-hidden="true"></span>
+          Demo Mode
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main page-enter">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">AeroSense <span class="prototype-tag">Prototype</span></div>
+        <span>Monocular distances are approximate &middot; Face detection only (no recognition).</span>
+        <div class="footer-links">
+          <a href="/dashboard">Dashboard</a>
+          <a href="/reports">Reports</a>
+          <a href="/settings">Settings</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
+    <a href="/" class="mbn-item {% if active_page == 'home' %}active{% endif %}">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>Home</span>
+    </a>
+    <a href="/dashboard" class="mbn-item {% if active_page == 'dashboard' %}active{% endif %}">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      <span>Dashboard</span>
+    </a>
+    <a href="/analysis" class="mbn-item {% if active_page == 'analysis' %}active{% endif %}">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Analyze</span>
+    </a>
+    <a href="/live" class="mbn-item {% if active_page == 'live' %}active{% endif %}">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      <span>Live</span>
+    </a>
+    <button type="button" class="mbn-item" id="mbnMoreBtn">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+      <span>More</span>
+    </button>
+  </nav>
+
+  <!-- Floating AI Assistant (English & Tanglish + Web Speech API, zero paid APIs) -->
+  <button type="button" class="ai-fab" id="aiFab" aria-label="Open AeroSense AI Assistant" title="AI Assistant (Type or Speak)">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+      <path d="M19 10v1a7 7 0 0 1-14 0v-1" />
+      <line x1="12" y1="18" x2="12" y2="22" />
+    </svg>
+  </button>
+
+  <section class="ai-drawer hidden" id="aiDrawer" aria-label="AeroSense AI Assistant">
+    <div class="ai-drawer-head">
+      <div>
+        <strong>AeroSense Assistant</strong>
+        <span class="ai-sub">English &middot; Tanglish &middot; Local (No API)</span>
+      </div>
+      <button type="button" class="ai-close" id="aiCloseBtn" aria-label="Close assistant">&times;</button>
+    </div>
+    <div class="ai-messages" id="aiMessages">
+      <div class="ai-msg bot">
+        Hi! Type or tap Mic to say: <em>&ldquo;open video analysis&rdquo;</em>, <em>&ldquo;camera on pannu&rdquo;</em>, <em>&ldquo;show today&rsquo;s alerts&rdquo;</em>, or <em>&ldquo;dark mode podu&rdquo;</em>.
+      </div>
+    </div>
+    <div class="ai-quick">
+      <button type="button" data-ai-cmd="open video analysis">Video</button>
+      <button type="button" data-ai-cmd="open camera">Camera</button>
+      <button type="button" data-ai-cmd="show today's alerts">Today&rsquo;s Alerts</button>
+      <button type="button" data-ai-cmd="switch to dark theme">Dark</button>
+    </div>
+    <form class="ai-form" id="aiForm">
+      <input type="text" id="aiInput" placeholder="Ask or command AeroSense..." autocomplete="off" />
+      <button type="button" class="ai-mic-btn" id="aiMicBtn" title="Speak command" aria-label="Speak command">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/></svg>
+      </button>
+      <button type="submit" class="ai-send-btn">Go</button>
+    </form>
+  </section>
+
+  <script src="/static/js/main.js"></script>
+  <script src="/static/js/assistant.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+{% endif %}

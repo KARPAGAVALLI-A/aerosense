@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">Sample Gallery</p>
+        <h1 class="page-title">Explore AI Demonstrations</h1>
+        <p class="lead">Select any sample below to load the actual file into live YOLO11s inference — zero hardcoded results.</p>
+      </div>
+      <a href="/analysis" class="btn btn-primary">Open Analysis Center</a>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+    <div>
+      <div class="section-header" style="margin-bottom: 18px;">
+        <div>
+          <p class="eyebrow">Aerial Image Samples</p>
+          <h2 class="section-title">Single-Frame Detection Scenes</h2>
+        </div>
+        <span class="panel-subtitle">Tagged: Generated demo inputs</span>
+      </div>
+
+      <div class="gallery-grid">
+        {% for s in image_samples %}
+        <article class="sample-card">
+          <div class="sample-thumb">
+            <img src="{{ s.thumbnail }}" alt="{{ s.title }}" loading="lazy" />
+            <span class="sample-badge">{{ s.category }}</span>
+          </div>
+          <div class="sample-body">
+            <h3>{{ s.title }}</h3>
+            <p>{{ s.description }}</p>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px;">
+              <span class="sample-meta">{{ s.source_note }}</span>
+              <a href="/analysis?tab=image&sample={{ s.id }}" class="btn btn-primary btn-sm">Analyse Now</a>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div style="margin-top: 18px;">
+      <div class="section-header" style="margin-bottom: 18px;">
+        <div>
+          <p class="eyebrow">Aerial Video Samples</p>
+          <h2 class="section-title">ByteTrack Flyover Clips</h2>
+        </div>
+        <span class="panel-subtitle">Simulated motion clips (H.264 MP4)</span>
+      </div>
+
+      <div class="gallery-grid">
+        {% for s in video_samples %}
+        <article class="sample-card">
+          <div class="sample-thumb">
+            <img src="{{ s.thumbnail }}" alt="{{ s.title }}" loading="lazy" />
+            <span class="sample-badge video">{{ s.category }}</span>
+          </div>
+          <div class="sample-body">
+            <h3>{{ s.title }}</h3>
+            <p>{{ s.description }}</p>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px;">
+              <span class="sample-meta">{{ s.source_note }}</span>
+              <a href="/analysis?tab=video&sample={{ s.id }}" class="btn btn-cyan btn-sm">Analyse Now</a>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

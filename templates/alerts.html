@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">Safety Overlay</p>
+        <h1 class="page-title">Proximity Alerts</h1>
+        <p class="lead">Real proximity alerts persisted in SQLite with audio beep testing.</p>
+      </div>
+      <div class="btn-group">
+        <button type="button" class="btn btn-primary" id="alertsTestBeepBtn">Test Alert Beep</button>
+        <a href="/live" class="btn btn-cyan">Open Live Alerts</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+    <div class="summary-grid-3">
+      <div class="kpi-grad-card kpi-grad-pink" style="min-height: 118px;">
+        <span class="kpi-grad-label">Total Alerts Logged</span>
+        <div class="kpi-grad-num tabular" style="font-size: 2.1rem;">{{ stats.total_alerts }}</div>
+        <span class="kpi-grad-sub">Persisted in SQLite</span>
+      </div>
+      <div class="kpi-grad-card kpi-grad-cyan" style="min-height: 118px;">
+        <span class="kpi-grad-label">Today&rsquo;s Alerts</span>
+        <div class="kpi-grad-num tabular" style="font-size: 2.1rem;">{{ stats.today_alerts_count }}</div>
+        <span class="kpi-grad-sub">{{ zones[0].range_label }} Very Close</span>
+      </div>
+      <div class="summary-card cyan">
+        <p class="summary-label">Camera Alert Limit</p>
+        <p class="summary-value tabular">&le; {{ "%.2f"|format(default_camera_alert_limit) }} m</p>
+        <p class="summary-note">Adjustable on Live Camera</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Recorded Alert History</span>
+        <span class="panel-subtitle">Real detections only</span>
+      </div>
+      {% if stats.alerts %}
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>Source</th><th>File</th><th>Label / Tracks</th><th>Distance (approx.)</th><th>Time</th><th>Date</th></tr>
+          </thead>
+          <tbody>
+            {% for a in stats.alerts %}
+            <tr>
+              <td><span class="zone-badge zone-badge-very_close">{{ a.source_type | upper }}</span></td>
+              <td>{{ a.filename }}</td>
+              <td class="mono">{{ a.label }} {{ a.track_ids }}</td>
+              <td class="mono tabular" {% if a.distance_m is not none %}data-dist-m="{{ a.distance_m }}"{% endif %}>{% if a.distance_m is not none %}approx. {{ "%.2f"|format(a.distance_m) }} m{% else %}N/A{% endif %}</td>
+              <td class="mono tabular">{% if a.source_type == 'video' %}{{ "%.1f"|format(a.start_s) }}s – {{ "%.1f"|format(a.end_s) }}s{% else %}Image{% endif %}</td>
+              <td class="mono">{{ a.created_label }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">No data yet. <a href="/analysis" style="color: var(--accent-cyan); font-weight: 600;">Run an analysis to monitor alerts &rarr;</a></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  if (window.AeroSenseFormatDist) {
+    document.querySelectorAll("[data-dist-m]").forEach((el) => {
+      el.textContent = window.AeroSenseFormatDist(el.dataset.distM);
+    });
+  }
+  document.getElementById("alertsTestBeepBtn")?.addEventListener("click", () => {
+    window.AeroSensePlayBeep?.(true);
+  });
+</script>
+{% endblock %}

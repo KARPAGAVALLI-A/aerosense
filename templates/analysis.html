@@ -1,0 +1,388 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">AI Analysis Center</p>
+        <h1 class="page-title">Universal Vision Analysis</h1>
+        <p class="lead">Run real {{ model_name }} + OpenCV YuNet detection on images, recorded videos, or sample aerial media.</p>
+      </div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Analysis mode">
+        <button type="button" class="mode-tab active" role="tab" id="tabImage" aria-selected="true" aria-controls="imagePanel">Image Analysis</button>
+        <button type="button" class="mode-tab" role="tab" id="tabVideo" aria-selected="false" aria-controls="videoPanel">Video Analysis</button>
+        <a href="/live" class="mode-tab" role="tab">Live Camera &rarr;</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== IMAGE ANALYSIS ==================== -->
+<section class="section-tight" id="imagePanel" role="tabpanel" aria-labelledby="tabImage">
+  <div class="container stack">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">A. Image Analysis</span>
+        <span class="panel-subtitle">JPG / JPEG / PNG / WEBP &middot; Max {{ max_image_upload_mb }} MB</span>
+      </div>
+      <div class="panel-body">
+        <form id="imageForm" novalidate>
+          <div class="upload-grid">
+            <div class="dropzone" id="imgDropzone">
+              <input type="file" id="imgFileInput" class="dropzone-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+              <span class="dropzone-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
+              </span>
+              <p class="dropzone-title">Drop an aerial image here or click to browse</p>
+              <p class="dropzone-hint">Detects Person, Car, Bus, Truck, Motorcycle, Bicycle, Phone &amp; Face</p>
+              <div class="file-selected hidden" id="imgSelectedBadge">
+                <span id="imgSelectedName"></span>
+              </div>
+            </div>
+
+            <div class="config-stack">
+              <div class="form-field tech-only">
+                <label class="field-label" for="imgFocalLength">Focal Length (px)</label>
+                <input type="number" id="imgFocalLength" class="field-input tabular" value="{{ default_focal_length }}" min="50" max="10000" step="10" />
+                <p class="field-help">Used with assumed class widths for approximate monocular range.</p>
+              </div>
+              <button type="submit" class="btn btn-primary" id="imgAnalyzeBtn" style="width: 100%;">Analyse Image</button>
+              <p class="field-help">Single images cannot provide exact depth. Edge/partial boxes are flagged unreliable.</p>
+            </div>
+          </div>
+          <div class="form-error hidden" id="imgErrorBox" role="alert"></div>
+        </form>
+
+        {% if image_samples %}
+        <div style="margin-top: 20px;">
+          <span class="field-label">Or click a demonstration image (runs live YOLO11s):</span>
+          <div class="inline-samples">
+            {% for s in image_samples %}
+            <button type="button" class="mini-sample-btn" data-sample-img="{{ s.id }}" title="Analyse {{ s.title }}">
+              <img src="{{ s.thumbnail }}" alt="{{ s.title }}" loading="lazy" />
+              <span>{{ s.title }}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        {% if recent_runs %}
+        <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);">
+          <span class="field-label">Saved Analyses in SQLite (persisted across refresh &amp; restart):</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;">
+            {% for r in recent_runs %}
+            <a href="/analysis?tab={{ r.run_type }}&amp;run={{ r.id }}" class="btn btn-secondary btn-sm">
+              {{ r.run_type | upper }}: {{ r.filename }} ({{ r.objects_count }})
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel hidden" id="imgLoadingPanel">
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span class="progress-stage">Running YOLO11s &amp; OpenCV YuNet inference...</span>
+          <span class="progress-pct">LIVE</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width: 68%;"></div></div>
+      </div>
+    </div>
+
+    <!-- Image Results -->
+    <div class="stack hidden" id="imgResultsSection">
+      <div class="alert-banner hidden" id="imgAlertBanner" role="alert">
+        <div class="alert-banner-left">
+          <span class="alert-indicator" aria-hidden="true"></span>
+          <div>
+            <p class="alert-title" id="imgAlertTitle">Proximity Alert</p>
+            <p class="alert-desc" id="imgAlertDesc">Very Close object detected in image.</p>
+          </div>
+        </div>
+        <div class="alert-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="imgBeepToggleBtn" aria-pressed="true">Beep: On</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="imgTestBeepBtn">Test Alarm</button>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-card">
+          <p class="summary-label">Total Objects</p>
+          <p class="summary-value tabular" id="imgSumTotal">0</p>
+          <p class="summary-note" id="imgSumClasses">—</p>
+        </div>
+        <div class="summary-card cyan">
+          <p class="summary-label">Nearest (approx.)</p>
+          <p class="summary-value tabular" id="imgSumNearest">—</p>
+          <p class="summary-note" id="imgSumNearestZone">Monocular estimate</p>
+        </div>
+        <div class="summary-card amber">
+          <p class="summary-label">Medium / Far</p>
+          <p class="summary-value tabular" id="imgSumMedFar">0 / 0</p>
+          <p class="summary-note">{{ zones[1].range_label }} / {{ zones[2].range_label }}</p>
+        </div>
+        <div class="summary-card red">
+          <p class="summary-label">Very Close Alerts</p>
+          <p class="summary-value tabular" id="imgSumAlerts">0</p>
+          <p class="summary-note">{{ zones[0].range_label }} approx.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-title">Side-by-Side Comparison</span>
+            <p class="panel-subtitle" id="imgSummaryText" style="margin: 4px 0 0;"></p>
+          </div>
+          <a href="#" class="btn btn-primary btn-sm" id="imgDownloadBtn" download>Download Processed Image</a>
+        </div>
+        <div class="panel-body">
+          <div class="compare-grid">
+            <div class="media-box">
+              <div class="media-box-label"><span>Original Image</span><span id="imgOrigDims"></span></div>
+              <img id="imgOrigPreview" alt="Original uploaded image" />
+            </div>
+            <div class="media-box">
+              <div class="media-box-label ai"><span>AI-Processed ({{ model_name }})</span><span id="imgProcTime"></span></div>
+              <img id="imgAnnPreview" alt="AI annotated output image" />
+            </div>
+          </div>
+        </div>
+        <div class="info-strip">
+          <span>Note: Single-image distance is an approximate monocular estimate based on calibration &amp; assumed object widths.</span>
+          <span id="imgSourceTag"></span>
+        </div>
+      </div>
+
+      <!-- Interactive Distance Visualization -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Interactive Distance Visualization</span>
+          <span class="panel-subtitle">{{ zones[0].range_label }} Very Close &middot; {{ zones[1].range_label }} Medium &middot; {{ zones[2].range_label }} Far</span>
+        </div>
+        <div class="panel-body">
+          <div class="dv-scale"><span>0 m</span><span>{{ zones[0].max_m | round(1) }} m</span><span>{{ zones[1].max_m | round(1) }} m</span><span>{{ (zones[1].max_m + 10) | round(1) }} m+</span></div>
+          <div class="distance-viz-list" id="imgDistViz"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Detected Objects</span>
+          <span class="panel-subtitle">Actual model output</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr><th>ID</th><th>Object</th><th>Confidence</th><th>Width</th><th>Approx. Distance</th><th>Zone</th></tr>
+            </thead>
+            <tbody id="imgTableBody"></tbody>
+          </table>
+        </div>
+        <div class="empty-state hidden" id="imgEmptyState">No target objects detected above threshold.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== VIDEO ANALYSIS ==================== -->
+<section class="section-tight hidden" id="videoPanel" role="tabpanel" aria-labelledby="tabVideo">
+  <div class="container stack">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">B. Video Analysis (YOLO11s + ByteTrack)</span>
+        <span class="panel-subtitle">MP4 / AVI / MOV / MKV &middot; Max {{ max_upload_mb }} MB</span>
+      </div>
+      <div class="panel-body">
+        <form id="videoForm" novalidate>
+          <div class="upload-grid">
+            <div class="dropzone" id="vidDropzone">
+              <input type="file" id="vidFileInput" class="dropzone-input" accept=".mp4,.avi,.mov,.mkv,video/mp4,video/x-msvideo,video/quicktime,video/x-matroska" />
+              <span class="dropzone-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+              </span>
+              <p class="dropzone-title">Drop drone video here or click to browse</p>
+              <p class="dropzone-hint">Frame-by-frame OpenCV + ByteTrack + H.264 MP4 output + CSV</p>
+              <div class="file-selected hidden" id="vidSelectedBadge"><span id="vidSelectedName"></span></div>
+            </div>
+
+            <div class="config-stack">
+              <div class="form-field tech-only">
+                <label class="field-label" for="vidFocalLength">Focal Length (px)</label>
+                <input type="number" id="vidFocalLength" class="field-input tabular" value="{{ default_focal_length }}" min="50" max="10000" step="10" />
+              </div>
+              <button type="submit" class="btn btn-primary" id="vidAnalyzeBtn" style="width: 100%;">Start Video Analysis</button>
+              <p class="field-help">ByteTrack keeps persistent IDs across consecutive frames.</p>
+            </div>
+          </div>
+
+          <div class="media-box hidden" id="vidLocalPreviewWrap" style="margin-top: 16px;">
+            <div class="media-box-label">
+              <span>Input Preview</span>
+              <div class="btn-group">
+                <button type="button" class="btn btn-secondary btn-sm" id="vidPreviewPlayBtn">Play</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="vidPreviewPauseBtn">Pause</button>
+              </div>
+            </div>
+            <video id="vidLocalPreview" controls playsinline></video>
+          </div>
+
+          <div class="form-error hidden" id="vidErrorBox" role="alert"></div>
+        </form>
+
+        {% if video_samples %}
+        <div style="margin-top: 20px;">
+          <span class="field-label">Or run a simulated flyover demo clip:</span>
+          <div class="inline-samples" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+            {% for s in video_samples %}
+            <button type="button" class="mini-sample-btn" data-sample-vid="{{ s.id }}" title="Analyse {{ s.title }}">
+              <img src="{{ s.thumbnail }}" alt="{{ s.title }}" loading="lazy" />
+              <span>&#9654; {{ s.title }}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel hidden" id="vidProgressPanel" aria-live="polite">
+      <div class="panel-header">
+        <span class="panel-title">Processing Video</span>
+        <span class="panel-subtitle mono" id="vidJobIdLabel"></span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span class="progress-stage" id="vidProgressStage">Preparing...</span>
+          <span class="progress-pct" id="vidProgressPct">0%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="vidProgressFill"></div></div>
+        <div class="alert-banner is-live hidden" id="vidLiveProcessingAlert" role="alert" style="margin-top: 12px; padding: 10px 14px;">
+          <div class="alert-banner-left">
+            <span class="alert-indicator" aria-hidden="true"></span>
+            <div>
+              <p class="alert-title" id="vidLiveAlertTitle" style="font-size: 0.86rem;">LIVE PROXIMITY ALARM</p>
+              <p class="alert-desc" id="vidLiveAlertDesc" style="font-size: 0.78rem;">Very Close object detected during processing.</p>
+            </div>
+          </div>
+        </div>
+        <p class="progress-detail" id="vidProgressDetail">Starting...</p>
+      </div>
+    </div>
+
+    <!-- Video Results -->
+    <div class="stack hidden" id="vidResultsSection">
+      <div class="alert-banner hidden" id="vidAlertBanner" role="alert">
+        <div class="alert-banner-left">
+          <span class="alert-indicator" aria-hidden="true"></span>
+          <div>
+            <p class="alert-title" id="vidAlertTitle">Proximity Alert</p>
+            <p class="alert-desc" id="vidAlertDesc">Very Close (0–5 m approx.) object detected.</p>
+          </div>
+        </div>
+        <div class="alert-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="vidBeepToggleBtn" aria-pressed="true">Beep: On</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="vidTestBeepBtn">Test</button>
+        </div>
+      </div>
+
+      <!-- Video Analytics Panel -->
+      <div class="summary-grid">
+        <div class="summary-card">
+          <p class="summary-label">Unique Tracked</p>
+          <p class="summary-value tabular" id="vidSumTracked">0</p>
+          <p class="summary-note" id="vidSumTotalDet">0 frame detections</p>
+        </div>
+        <div class="summary-card red">
+          <p class="summary-label">Very Close / Alerts</p>
+          <p class="summary-value tabular" id="vidSumAlerts">0</p>
+          <p class="summary-note">0–5 m approx.</p>
+        </div>
+        <div class="summary-card amber">
+          <p class="summary-label">Medium / Far</p>
+          <p class="summary-value tabular" id="vidSumMedFar">0 / 0</p>
+          <p class="summary-note">5–15 m / &gt; 15 m</p>
+        </div>
+        <div class="summary-card cyan">
+          <p class="summary-label">Processing FPS</p>
+          <p class="summary-value tabular" id="vidSumFps">—</p>
+          <p class="summary-note" id="vidSumClasses">—</p>
+        </div>
+      </div>
+
+      <!-- Side-by-Side Original vs Processed Video -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Original vs AI-Processed Video</span>
+          <div class="btn-group">
+            <button type="button" class="btn btn-cyan btn-sm" id="vidSyncPlayBtn">Sync Play / Pause</button>
+            <a href="#" class="btn btn-primary btn-sm" id="vidDownloadMp4Btn" download>Download MP4</a>
+            <a href="#" class="btn btn-secondary btn-sm" id="vidDownloadCsvBtn" download>Download CSV</a>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="compare-grid">
+            <div class="media-box">
+              <div class="media-box-label"><span>Original Video</span></div>
+              <video id="vidOrigOut" controls playsinline preload="metadata"></video>
+            </div>
+            <div class="media-box">
+              <div class="media-box-label ai"><span>Processed (ByteTrack + H.264)</span></div>
+              <video id="vidProcOut" controls playsinline preload="metadata"></video>
+            </div>
+          </div>
+        </div>
+        <div class="info-strip" id="vidMetaBar"></div>
+      </div>
+
+      <!-- Interactive Distance Visualization -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Interactive Distance Visualization</span>
+          <span class="panel-subtitle">Nearest approx. distance per unique tracked object</span>
+        </div>
+        <div class="panel-body">
+          <div class="dv-scale"><span>0 m</span><span>5 m</span><span>15 m</span><span>25 m+</span></div>
+          <div class="distance-viz-list" id="vidDistViz"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Tracked Objects Report</span>
+          <div class="btn-group" role="group" aria-label="Filter by zone">
+            <button type="button" class="filter-btn active" data-vid-filter="all">All</button>
+            <button type="button" class="filter-btn" data-vid-filter="very_close">Very Close</button>
+            <button type="button" class="filter-btn" data-vid-filter="medium">Medium</button>
+            <button type="button" class="filter-btn" data-vid-filter="far">Far</button>
+            <button type="button" class="filter-btn" data-vid-filter="unreliable">Unreliable</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr><th>Track ID</th><th>Object</th><th>Nearest (approx.)</th><th>Avg. (approx.)</th><th>Zone</th><th>Frames</th><th>Peak Conf.</th></tr>
+            </thead>
+            <tbody id="vidTableBody"></tbody>
+          </table>
+        </div>
+        <div class="empty-state hidden" id="vidEmptyState">No confirmed tracks match this filter.</div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/analysis.js"></script>
+{% endblock %}

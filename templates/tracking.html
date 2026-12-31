@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <p class="eyebrow">Tracking Module</p>
+        <h1 class="page-title">Object Tracking (ByteTrack)</h1>
+        <p class="lead">Persistent tracking history from completed SQLite analysis runs.</p>
+      </div>
+      <a href="/analysis?tab=video" class="btn btn-primary">Track a Video</a>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+    <div class="summary-grid-3">
+      <div class="kpi-grad-card kpi-grad-cyan" style="min-height: 118px;">
+        <span class="kpi-grad-label">Tracked Objects</span>
+        <div class="kpi-grad-num tabular" style="font-size: 2.1rem;">{{ stats.total_tracked }}</div>
+        <span class="kpi-grad-sub">Persisted in SQLite</span>
+      </div>
+      <div class="summary-card">
+        <p class="summary-label">Video Tracker</p>
+        <p class="summary-value" style="font-size: 1.35rem;">ByteTrack</p>
+        <p class="summary-note">{{ min_continuous_frames }} continuous frames confirm</p>
+      </div>
+      <div class="summary-card cyan">
+        <p class="summary-label">Camera Tracker</p>
+        <p class="summary-value" style="font-size: 1.35rem;">IoU + Grace</p>
+        <p class="summary-note">{{ camera_min_frames }} frames confirm (RAM only)</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Persisted Tracked Objects</span>
+        <span class="panel-subtitle">Real model outputs only</span>
+      </div>
+      {% if stats.tracks %}
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>Source</th><th>Track ID</th><th>Class</th><th>Frames</th><th>Nearest (approx.)</th><th>Zone</th></tr>
+          </thead>
+          <tbody>
+            {% for t in stats.tracks[:100] %}
+            <tr>
+              <td>{{ t.filename }} <span class="mono" style="color: var(--ink-muted);">({{ t.run_type }})</span></td>
+              <td class="mono tabular">#{{ t.track_id }}</td>
+              <td><strong>{{ t.label }}</strong></td>
+              <td class="mono tabular">{{ t.frames_seen }}</td>
+              <td class="mono tabular">{% if t.nearest_distance_m is not none %}approx. {{ "%.2f"|format(t.nearest_distance_m) }} m{% else %}Distance not reliable{% endif %}</td>
+              <td><span class="zone-badge zone-badge-{{ t.zone }}"><span class="zone-dot zone-dot-{{ t.zone }}"></span>{{ t.zone_label }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">No data yet. <a href="/analysis?tab=video" style="color: var(--accent-cyan); font-weight: 600;">Run Video Analysis &rarr;</a></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
