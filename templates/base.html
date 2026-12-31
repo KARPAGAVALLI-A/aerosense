@@ -65,7 +65,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=2" />
 </head>
 {% if active_page == 'home' %}
 <body class="landing-body">
@@ -229,6 +229,35 @@
 
       <div class="nav-right">
         <a href="/gallery" class="btn btn-secondary btn-sm hide-mobile">Samples</a>
+
+        <!-- Live Notification Bell & Dropdown (real SQLite alerts) -->
+        <div class="notif-wrap" id="notifWrap">
+          <button type="button" class="notif-bell-btn" id="notifBellBtn" aria-label="Open notifications" aria-expanded="false" title="Proximity Alerts & Notifications">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="notif-badge hidden" id="notifBadge">0</span>
+          </button>
+
+          <div class="notif-panel hidden" id="notifPanel" role="region" aria-label="Notifications">
+            <div class="notif-panel-head">
+              <div>
+                <strong>Notifications</strong>
+                <span class="notif-meta mono" id="notifMeta">Loading alerts...</span>
+              </div>
+              <a href="/alerts" class="notif-view-all">View All</a>
+            </div>
+            <div class="notif-list" id="notifList">
+              <div class="notif-empty">No proximity alerts recorded yet.</div>
+            </div>
+            <div class="notif-panel-foot">
+              <button type="button" class="btn btn-secondary btn-sm" id="notifRefreshBtn">Refresh</button>
+              <button type="button" class="btn btn-cyan btn-sm" id="notifOsPermBtn">Browser Alerts</button>
+            </div>
+          </div>
+        </div>
+
         <button type="button" class="demo-toggle" id="demoModeToggle" aria-pressed="false" title="Toggle Presentation Demo Mode">
           <span class="demo-toggle-dot" aria-hidden="true"></span>
           Demo Mode
@@ -314,7 +343,7 @@
     </form>
   </section>
 
-  <script src="/static/js/main.js"></script>
+  <script src="/static/js/main.js?v=2"></script>
   <script src="/static/js/assistant.js"></script>
   {% block scripts %}{% endblock %}
 </body>

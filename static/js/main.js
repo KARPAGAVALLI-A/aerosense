@@ -288,7 +288,138 @@
     toast.classList.add("show");
     if (_toastTimer) clearTimeout(_toastTimer);
     _toastTimer = setTimeout(() => toast.classList.remove("show"), 9000);
+    // Keep topbar notification bell & drawer synced immediately + optional OS notification
+    if (typeof window.AeroSensePushLiveNotif === "function") {
+      window.AeroSensePushLiveNotif(title, detail);
+    }
+    if ("Notification" in window && Notification.permission === "granted") {
+      try { new Notification(title || "AeroSense Alert", { body: detail || "Very Close object detected." }); } catch (_) {}
+    }
   };
+
+  // ---------- Topbar Notification Bell & Dropdown (real SQLite alerts) ----------
+  const notifWrap = document.getElementById("notifWrap");
+  const notifBellBtn = document.getElementById("notifBellBtn");
+  const notifBadge = document.getElementById("notifBadge");
+  const notifPanel = document.getElementById("notifPanel");
+  const notifMeta = document.getElementById("notifMeta");
+  const notifList = document.getElementById("notifList");
+  const notifRefreshBtn = document.getElementById("notifRefreshBtn");
+  const notifOsPermBtn = document.getElementById("notifOsPermBtn");
+
+  let _liveSessionNotifs = [];
+  let _serverAlertsCount = 0;
+
+  function _esc(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function _updateNotifBadge(count) {
+    if (!notifBadge) return;
+    const n = Number(count || 0);
+    notifBadge.textContent = n > 99 ? "99+" : String(n);
+    notifBadge.classList.toggle("hidden", n <= 0);
+    notifBellBtn?.classList.toggle("has-alerts", n > 0);
+  }
+
+  function _renderNotifList(serverAlerts, todayCount, totalCount) {
+    if (!notifList) return;
+    if (notifMeta) notifMeta.textContent = `Today: ${todayCount} · Total: ${totalCount}`;
+    const merged = [
+      ..._liveSessionNotifs.map((n) => ({
+        isLive: true,
+        source: "LIVE",
+        title: n.title,
+        detail: n.detail,
+        time: n.time,
+      })),
+      ...(serverAlerts || []).slice(0, 12).map((a) => ({
+        isLive: false,
+        source: String(a.source_type || "run").toUpperCase(),
+        title: `${a.label || "Very Close"} ${a.track_ids || ""}`.trim(),
+        detail: `${a.filename || ""}${a.distance_m != null ? " · " + (window.AeroSenseFormatDist ? window.AeroSenseFormatDist(a.distance_m) : `approx. ${Number(a.distance_m).toFixed(2)} m`) : ""}`,
+        time: a.created_label || "",
+      })),
+    ];
+
+    if (!merged.length) {
+      notifList.innerHTML = '<div class="notif-empty">No proximity alerts recorded yet.</div>';
+      return;
+    }
+    notifList.innerHTML = merged
+      .slice(0, 15)
+      .map(
+        (item) => `
+      <a href="/alerts" class="notif-item ${item.isLive ? "is-live" : ""}">
+        <span class="notif-dot ${item.isLive ? "pulse" : ""}" aria-hidden="true"></span>
+        <div class="notif-item-body">
+          <div class="notif-item-top">
+            <span class="notif-src">${_esc(item.source)}</span>
+            <span class="notif-time">${_esc(item.time)}</span>
+          </div>
+          <strong>${_esc(item.title)}</strong>
+          <small>${_esc(item.detail)}</small>
+        </div>
+      </a>`
+      )
+      .join("");
+  }
+
+  window.AeroSenseRefreshNotifs = async function () {
+    if (!notifBellBtn) return;
+    try {
+      const resp = await fetch("/api/dashboard", { cache: "no-store" });
+      if (!resp.ok) return;
+      const d = await resp.json();
+      const todayCnt = Number(d.today_alerts_count || 0);
+      const totalCnt = Number(d.total_alerts || 0);
+      _serverAlertsCount = todayCnt;
+      _updateNotifBadge(todayCnt + _liveSessionNotifs.length);
+      _renderNotifList(d.alerts || [], todayCnt, totalCnt);
+    } catch (_) {}
+  };
+
+  window.AeroSensePushLiveNotif = function (title, detail) {
+    const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    _liveSessionNotifs.unshift({ title: title || "Proximity Alarm", detail: detail || "", time: t });
+    if (_liveSessionNotifs.length > 6) _liveSessionNotifs.length = 6;
+    _updateNotifBadge(_serverAlertsCount + _liveSessionNotifs.length);
+    window.AeroSenseRefreshNotifs();
+  };
+
+  if (notifBellBtn && notifPanel) {
+    notifBellBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = notifPanel.classList.toggle("hidden") === false;
+      notifBellBtn.setAttribute("aria-expanded", String(open));
+      if (open) window.AeroSenseRefreshNotifs();
+    });
+    document.addEventListener("click", (e) => {
+      if (notifWrap && !notifWrap.contains(e.target)) {
+        notifPanel.classList.add("hidden");
+        notifBellBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        notifPanel.classList.add("hidden");
+        notifBellBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+    notifRefreshBtn?.addEventListener("click", () => window.AeroSenseRefreshNotifs());
+    notifOsPermBtn?.addEventListener("click", async () => {
+      if (!("Notification" in window)) {
+        notifOsPermBtn.textContent = "Unsupported";
+        return;
+      }
+      const p = await Notification.requestPermission();
+      notifOsPermBtn.textContent = p === "granted" ? "Enabled ✓" : "Blocked";
+    });
+    if ("Notification" in window && Notification.permission === "granted" && notifOsPermBtn) {
+      notifOsPermBtn.textContent = "Enabled ✓";
+    }
+    window.AeroSenseRefreshNotifs();
+  }
 
   // Unlock browser audio on first pointer interaction automatically
   document.addEventListener("pointerdown", () => window.AeroSenseUnlockAudio(), { once: true });
