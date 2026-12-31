@@ -8,9 +8,24 @@ import shutil
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+
+from app.auth import (
+    OAUTH_STATE_COOKIE,
+    SESSION_COOKIE,
+    SESSION_TTL_S,
+    authenticate_local_user,
+    build_google_auth_url,
+    build_google_callback_url,
+    create_session_token,
+    exchange_google_code,
+    get_current_user,
+    google_oauth_config,
+    is_https_request,
+    register_local_user,
+)
 
 from app.camera import (
     analyze_aerial_frame,
@@ -84,6 +99,41 @@ app = FastAPI(
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
+PROTECTED_HTML_PATHS = {
+    "/dashboard",
+    "/analysis",
+    "/demo",
+    "/gallery",
+    "/live",
+    "/detection",
+    "/distance",
+    "/tracking",
+    "/alerts",
+    "/reports",
+    "/analytics",
+    "/calibration",
+    "/settings",
+}
+
+
+def _safe_next(raw: str | None) -> str:
+    val = (raw or "").strip()
+    if val.startswith("/") and not val.startswith("//"):
+        return val
+    return "/dashboard"
+
+
+@app.middleware("http")
+async def auth_guard_middleware(request: Request, call_next):
+    if request.method == "GET" and request.url.path in PROTECTED_HTML_PATHS:
+        if get_current_user(request) is None:
+            target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+            return RedirectResponse(
+                url=f"/login?next={__import__('urllib.parse', fromlist=['quote']).quote(target)}",
+                status_code=302,
+            )
+    return await call_next(request)
+
 SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 SAFE_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 SAFE_JOB_RE = re.compile(r"^[a-f0-9]{12}$")
@@ -121,6 +171,7 @@ def _common_context(request: Request, active_page: str, title: str) -> dict[str,
         "request": request,
         "active_page": active_page,
         "page_title": title,
+        "current_user": get_current_user(request),
         "app_settings": s,
         "available_models": get_available_models_info(),
         "all_class_keys": ALL_CLASS_KEYS,
@@ -140,6 +191,156 @@ def _common_context(request: Request, active_page: str, title: str) -> dict[str,
         "has_hero_img": (ASSETS_DIR / "hero_aerial.jpg").exists(),
         "has_about_img": (ASSETS_DIR / "about_aerial.jpg").exists(),
     }
+
+
+# ---------- Authentication Pages & APIs (Password + Google OAuth 2.0 + Demo Guest) ----------
+
+
+def _attach_session_cookie(resp: Response, request: Request, user: dict[str, object]) -> None:
+    token = create_session_token(user)
+    resp.set_cookie(
+        key=SESSION_COOKIE,
+        value=token,
+        max_age=SESSION_TTL_S,
+        httponly=True,
+        samesite="lax",
+        secure=is_https_request(request),
+        path="/",
+    )
+
+
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request, next: str = "/dashboard", error: str = "") -> HTMLResponse:
+    safe_next = _safe_next(next)
+    if get_current_user(request) is not None and not error:
+        return RedirectResponse(url=safe_next, status_code=302)  # type: ignore[return-value]
+    ctx = _common_context(request, "login", "Sign In — AeroSense")
+    ctx["next_url"] = safe_next
+    ctx["google_enabled"] = google_oauth_config()["enabled"]
+    ctx["google_callback_url"] = build_google_callback_url(request)
+    ctx["auth_error"] = error
+    return templates.TemplateResponse(request=request, name="login.html", context=ctx)
+
+
+@app.get("/api/auth/me")
+async def auth_me_api(request: Request) -> dict[str, object]:
+    user = get_current_user(request)
+    if user is None:
+        return {"authenticated": False, "user": None}
+    return {"authenticated": True, "user": user}
+
+
+@app.post("/api/auth/register")
+async def auth_register_api(request: Request) -> JSONResponse:
+    try:
+        body = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.") from exc
+    try:
+        user = register_local_user(
+            name=str(body.get("name", "")),
+            email=str(body.get("email", "")),
+            password=str(body.get("password", "")),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    resp = JSONResponse(status_code=201, content={"authenticated": True, "user": user})
+    _attach_session_cookie(resp, request, user)
+    return resp
+
+
+@app.post("/api/auth/login")
+async def auth_login_api(request: Request) -> JSONResponse:
+    try:
+        body = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.") from exc
+    try:
+        user = authenticate_local_user(
+            email=str(body.get("email", "")),
+            password=str(body.get("password", "")),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    resp = JSONResponse(status_code=200, content={"authenticated": True, "user": user})
+    _attach_session_cookie(resp, request, user)
+    return resp
+
+
+@app.post("/api/auth/guest")
+async def auth_guest_api(request: Request) -> JSONResponse:
+    guest_user = {
+        "id": 0,
+        "email": "guest@aerosense.demo",
+        "name": "Demo Guest",
+        "picture": "",
+        "provider": "guest",
+    }
+    resp = JSONResponse(status_code=200, content={"authenticated": True, "user": guest_user})
+    _attach_session_cookie(resp, request, guest_user)
+    return resp
+
+
+@app.post("/api/auth/logout")
+async def auth_logout_api() -> JSONResponse:
+    resp = JSONResponse(status_code=200, content={"authenticated": False})
+    resp.delete_cookie(key=SESSION_COOKIE, path="/")
+    return resp
+
+
+@app.get("/auth/google/login")
+async def google_oauth_login(request: Request, next: str = "/dashboard") -> RedirectResponse:
+    import secrets
+
+    safe_next = _safe_next(next)
+    if not google_oauth_config()["enabled"]:
+        return RedirectResponse(
+            url="/login?error=Google+OAuth+2.0+credentials+not+configured+yet.",
+            status_code=302,
+        )
+    nonce = secrets.token_urlsafe(16)
+    state = f"{nonce}|{safe_next}"
+    auth_url = build_google_auth_url(request, state=state)
+    resp = RedirectResponse(url=auth_url, status_code=302)
+    resp.set_cookie(
+        key=OAUTH_STATE_COOKIE,
+        value=nonce,
+        max_age=300,
+        httponly=True,
+        samesite="lax",
+        secure=is_https_request(request),
+        path="/",
+    )
+    return resp
+
+
+@app.get("/auth/google/callback")
+async def google_oauth_callback(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+) -> RedirectResponse:
+    import urllib.parse
+
+    if error:
+        return RedirectResponse(url=f"/login?error={urllib.parse.quote('Google sign-in cancelled: ' + error)}", status_code=302)
+    saved_nonce = request.cookies.get(OAUTH_STATE_COOKIE, "")
+    if "|" not in state or not saved_nonce:
+        return RedirectResponse(url="/login?error=Invalid+OAuth+state.+Please+try+again.", status_code=302)
+    nonce, next_path = state.split("|", 1)
+    if not __import__("hmac").compare_digest(nonce, saved_nonce):
+        return RedirectResponse(url="/login?error=OAuth+security+check+failed.", status_code=302)
+    if not code:
+        return RedirectResponse(url="/login?error=Missing+Google+authorization+code.", status_code=302)
+    try:
+        user = await asyncio.to_thread(exchange_google_code, request, code)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(url=f"/login?error={urllib.parse.quote(str(exc))}", status_code=302)
+    resp = RedirectResponse(url=_safe_next(next_path), status_code=302)
+    resp.delete_cookie(key=OAUTH_STATE_COOKIE, path="/")
+    _attach_session_cookie(resp, request, user)
+    return resp
 
 
 # ---------- HTML Pages ----------

@@ -456,6 +456,14 @@
 
   demoBtn?.addEventListener("click", () => window.AeroSenseDemoMode.toggle());
 
+  // Sign Out button handler
+  document.getElementById("logoutBtn")?.addEventListener("click", async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch (_) {}
+    window.location.href = "/";
+  });
+
   // Scroll reveal animations
   const reveals = document.querySelectorAll(".reveal");
   if (reveals.length && "IntersectionObserver" in window) {

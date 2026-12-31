@@ -65,9 +65,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=2" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=3" />
 </head>
-{% if active_page == 'home' %}
+{% if active_page in ['home', 'login'] %}
 <body class="landing-body">
   <header class="landing-header">
     <div class="container landing-header-inner">
@@ -90,7 +90,11 @@
       </nav>
 
       <div class="nav-right">
-        <a href="/dashboard" class="btn btn-primary btn-sm">Sign In / Dashboard &rarr;</a>
+        {% if current_user %}
+        <a href="/dashboard" class="btn btn-primary btn-sm">Open Dashboard &rarr;</a>
+        {% else %}
+        <a href="/login" class="btn btn-primary btn-sm">Sign In &rarr;</a>
+        {% endif %}
       </div>
     </div>
   </header>
@@ -111,7 +115,7 @@
     </div>
   </footer>
 
-  <script src="/static/js/main.js"></script>
+  <script src="/static/js/main.js?v=3"></script>
   {% block landing_scripts %}{% endblock %}
 </body>
 </html>
@@ -140,7 +144,7 @@
 
     <nav class="sidebar-nav">
       <span class="sb-group">Overview</span>
-      <a href="/" class="sb-link {% if active_page == 'home' %}active{% endif %}" title="Home">
+      <a href="/" class="sb-link {% if active_page in ['home', 'login'] %}active{% endif %}" title="Home">
         <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
         <span class="sb-text">Home</span>
       </a>
@@ -205,6 +209,25 @@
         <span class="sb-text">Technology</span>
       </a>
     </nav>
+
+    {% if current_user %}
+    <div class="sidebar-user-card">
+      <div class="sb-user-avatar">
+        {% if current_user.picture %}
+        <img src="{{ current_user.picture }}" alt="{{ current_user.name }}" referrerpolicy="no-referrer" />
+        {% else %}
+        <span>{{ current_user.name[0] | upper }}</span>
+        {% endif %}
+      </div>
+      <div class="sb-user-meta sb-text">
+        <strong>{{ current_user.name }}</strong>
+        <small>{{ current_user.provider | upper }} &middot; {{ current_user.email }}</small>
+      </div>
+      <button type="button" class="sb-logout-btn sb-text" id="logoutBtn" title="Sign Out" aria-label="Sign Out">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </div>
+    {% endif %}
   </aside>
 
   <!-- Main Shell -->
@@ -284,7 +307,7 @@
 
   <!-- Mobile Bottom Navigation Bar -->
   <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
-    <a href="/" class="mbn-item {% if active_page == 'home' %}active{% endif %}">
+    <a href="/" class="mbn-item {% if active_page in ['home', 'login'] %}active{% endif %}">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
       <span>Home</span>
     </a>
@@ -343,7 +366,7 @@
     </form>
   </section>
 
-  <script src="/static/js/main.js?v=2"></script>
+  <script src="/static/js/main.js?v=3"></script>
   <script src="/static/js/assistant.js"></script>
   {% block scripts %}{% endblock %}
 </body>

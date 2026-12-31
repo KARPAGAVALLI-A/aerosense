@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="auth-page-wrap">
+  <div class="auth-card">
+    <div class="auth-head">
+      <div class="auth-brand-row">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+        </span>
+        <strong>AeroSense</strong>
+        <span class="prototype-tag">Auth</span>
+      </div>
+      <h1 class="auth-title" id="authHeading">Sign in to AeroSense</h1>
+      <p class="auth-sub">Access your drone intelligence dashboard, live monitoring, calibration &amp; analytics.</p>
+    </div>
+
+    {% if auth_error %}
+    <div class="form-error" role="alert" style="margin-top: 0; margin-bottom: 14px;">{{ auth_error }}</div>
+    {% endif %}
+
+    <!-- Google OAuth 2.0 Button -->
+    {% if google_enabled %}
+    <a href="/auth/google/login?next={{ next_url | urlencode }}" class="google-oauth-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+        <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+      </svg>
+      <span>Continue with Google</span>
+    </a>
+    {% else %}
+    <button type="button" class="google-oauth-btn is-unconfigured" id="googleSetupHintBtn">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+        <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+      </svg>
+      <span>Continue with Google (OAuth Setup Required)</span>
+    </button>
+    <div class="oauth-hint-box hidden" id="googleSetupHint">
+      <strong>Enable real Google OAuth 2.0:</strong> Add these two Railway Environment Variables:
+      <div class="mono" style="margin-top:6px;font-size:0.72rem;word-break:break-all;">
+        GOOGLE_CLIENT_ID<br/>GOOGLE_CLIENT_SECRET
+      </div>
+      <div style="margin-top:6px;font-size:0.72rem;">Authorized Redirect URI:</div>
+      <code class="mono" style="font-size:0.7rem;word-break:break-all;">{{ google_callback_url }}</code>
+    </div>
+    {% endif %}
+
+    <div class="auth-divider"><span>or use email &amp; password</span></div>
+
+    <!-- Sign In / Sign Up Tabs -->
+    <div class="mode-tabs" role="tablist" style="width: 100%; margin-bottom: 16px;">
+      <button type="button" class="mode-tab active" id="tabSignIn" style="flex:1;">Sign In</button>
+      <button type="button" class="mode-tab" id="tabSignUp" style="flex:1;">Create Account</button>
+    </div>
+
+    <form id="authForm" class="stack" style="gap: 12px;" novalidate>
+      <div class="form-field hidden" id="nameFieldWrap">
+        <label class="field-label" for="authName">Full Name</label>
+        <input type="text" id="authName" class="field-input" placeholder="Karpagavalli A" autocomplete="name" />
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="authEmail">Email Address</label>
+        <input type="email" id="authEmail" class="field-input" placeholder="you@company.com" autocomplete="email" required />
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="authPassword">Password</label>
+        <input type="password" id="authPassword" class="field-input" placeholder="Minimum 6 characters" autocomplete="current-password" required />
+      </div>
+
+      <div class="form-error hidden" id="authErrorBox" role="alert" style="margin-top: 0;"></div>
+
+      <button type="submit" class="btn btn-primary" id="authSubmitBtn" style="width: 100%;">Sign In</button>
+    </form>
+
+    <div class="auth-foot-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="guestLoginBtn" style="width: 100%;">
+        Continue as Demo Guest &rarr;
+      </button>
+      <p class="field-help" style="text-align: center; margin-top: 8px;">
+        Passwords are hashed with <code>scrypt</code>. Session cookies are HMAC-signed &amp; <code>HttpOnly</code>.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block landing_scripts %}
+<script>
+  (function () {
+    const nextUrl = {{ next_url | tojson }};
+    const tabSignIn = document.getElementById("tabSignIn");
+    const tabSignUp = document.getElementById("tabSignUp");
+    const nameWrap = document.getElementById("nameFieldWrap");
+    const authHeading = document.getElementById("authHeading");
+    const submitBtn = document.getElementById("authSubmitBtn");
+    const errBox = document.getElementById("authErrorBox");
+    const form = document.getElementById("authForm");
+    const pwInput = document.getElementById("authPassword");
+    let mode = "login";
+
+    function setMode(m) {
+      mode = m;
+      const isUp = m === "register";
+      tabSignIn.classList.toggle("active", !isUp);
+      tabSignUp.classList.toggle("active", isUp);
+      nameWrap.classList.toggle("hidden", !isUp);
+      authHeading.textContent = isUp ? "Create your account" : "Sign in to AeroSense";
+      submitBtn.textContent = isUp ? "Create Account" : "Sign In";
+      pwInput.autocomplete = isUp ? "new-password" : "current-password";
+      errBox.classList.add("hidden");
+    }
+    tabSignIn.addEventListener("click", () => setMode("login"));
+    tabSignUp.addEventListener("click", () => setMode("register"));
+
+    document.getElementById("googleSetupHintBtn")?.addEventListener("click", () => {
+      document.getElementById("googleSetupHint")?.classList.toggle("hidden");
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.classList.add("hidden");
+      submitBtn.disabled = true;
+      const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+      const payload = {
+        email: document.getElementById("authEmail").value.trim(),
+        password: pwInput.value,
+      };
+      if (mode === "register") payload.name = document.getElementById("authName").value.trim();
+      try {
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.detail || "Authentication failed.");
+        window.location.href = nextUrl || "/dashboard";
+      } catch (err) {
+        errBox.textContent = err.message || "Could not sign in.";
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    document.getElementById("guestLoginBtn")?.addEventListener("click", async () => {
+      const resp = await fetch("/api/auth/guest", { method: "POST" });
+      if (resp.ok) window.location.href = nextUrl || "/dashboard";
+    });
+  })();
+</script>
+{% endblock %}
