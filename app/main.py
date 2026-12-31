@@ -13,16 +13,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.auth import (
-    OAUTH_STATE_COOKIE,
     SESSION_COOKIE,
     SESSION_TTL_S,
     authenticate_local_user,
-    build_google_auth_url,
-    build_google_callback_url,
     create_session_token,
-    exchange_google_code,
     get_current_user,
-    google_oauth_config,
     is_https_request,
     register_local_user,
 )
@@ -193,7 +188,7 @@ def _common_context(request: Request, active_page: str, title: str) -> dict[str,
     }
 
 
-# ---------- Authentication Pages & APIs (Password + Google OAuth 2.0 + Demo Guest) ----------
+# ---------- Authentication Pages & APIs (Email/Password + Demo Guest) ----------
 
 
 def _attach_session_cookie(resp: Response, request: Request, user: dict[str, object]) -> None:
@@ -216,8 +211,6 @@ async def login_page(request: Request, next: str = "/dashboard", error: str = ""
         return RedirectResponse(url=safe_next, status_code=302)  # type: ignore[return-value]
     ctx = _common_context(request, "login", "Sign In — AeroSense")
     ctx["next_url"] = safe_next
-    ctx["google_enabled"] = google_oauth_config()["enabled"]
-    ctx["google_callback_url"] = build_google_callback_url(request)
     ctx["auth_error"] = error
     return templates.TemplateResponse(request=request, name="login.html", context=ctx)
 
@@ -285,61 +278,6 @@ async def auth_guest_api(request: Request) -> JSONResponse:
 async def auth_logout_api() -> JSONResponse:
     resp = JSONResponse(status_code=200, content={"authenticated": False})
     resp.delete_cookie(key=SESSION_COOKIE, path="/")
-    return resp
-
-
-@app.get("/auth/google/login")
-async def google_oauth_login(request: Request, next: str = "/dashboard") -> RedirectResponse:
-    import secrets
-
-    safe_next = _safe_next(next)
-    if not google_oauth_config()["enabled"]:
-        return RedirectResponse(
-            url="/login?error=Google+OAuth+2.0+credentials+not+configured+yet.",
-            status_code=302,
-        )
-    nonce = secrets.token_urlsafe(16)
-    state = f"{nonce}|{safe_next}"
-    auth_url = build_google_auth_url(request, state=state)
-    resp = RedirectResponse(url=auth_url, status_code=302)
-    resp.set_cookie(
-        key=OAUTH_STATE_COOKIE,
-        value=nonce,
-        max_age=300,
-        httponly=True,
-        samesite="lax",
-        secure=is_https_request(request),
-        path="/",
-    )
-    return resp
-
-
-@app.get("/auth/google/callback")
-async def google_oauth_callback(
-    request: Request,
-    code: str = "",
-    state: str = "",
-    error: str = "",
-) -> RedirectResponse:
-    import urllib.parse
-
-    if error:
-        return RedirectResponse(url=f"/login?error={urllib.parse.quote('Google sign-in cancelled: ' + error)}", status_code=302)
-    saved_nonce = request.cookies.get(OAUTH_STATE_COOKIE, "")
-    if "|" not in state or not saved_nonce:
-        return RedirectResponse(url="/login?error=Invalid+OAuth+state.+Please+try+again.", status_code=302)
-    nonce, next_path = state.split("|", 1)
-    if not __import__("hmac").compare_digest(nonce, saved_nonce):
-        return RedirectResponse(url="/login?error=OAuth+security+check+failed.", status_code=302)
-    if not code:
-        return RedirectResponse(url="/login?error=Missing+Google+authorization+code.", status_code=302)
-    try:
-        user = await asyncio.to_thread(exchange_google_code, request, code)
-    except Exception as exc:  # noqa: BLE001
-        return RedirectResponse(url=f"/login?error={urllib.parse.quote(str(exc))}", status_code=302)
-    resp = RedirectResponse(url=_safe_next(next_path), status_code=302)
-    resp.delete_cookie(key=OAUTH_STATE_COOKIE, path="/")
-    _attach_session_cookie(resp, request, user)
     return resp
 
 

@@ -1,7 +1,7 @@
-"""Real authentication module for AeroSense: Email/Password (scrypt) + Google OAuth 2.0 + signed cookies.
+"""Real authentication module for AeroSense: Email/Password (scrypt) + signed cookies.
 
 Uses Python standard library only (zero extra dependencies, works identically on Windows & Railway Docker).
-Never stores plaintext passwords. Never simulates a Google login when OAuth credentials are unset.
+Never stores plaintext passwords.
 """
 
 from __future__ import annotations
@@ -16,9 +16,6 @@ import secrets
 import sqlite3
 import threading
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from typing import Any
 
 from fastapi import Request
@@ -28,7 +25,6 @@ from app.config import DATA_DIR
 DB_PATH = DATA_DIR / "aerosense.db"
 SECRET_FILE = DATA_DIR / ".session_secret"
 SESSION_COOKIE = "aerosense_session"
-OAUTH_STATE_COOKIE = "aerosense_oauth_state"
 SESSION_TTL_S = 60 * 60 * 24 * 7  # 7 days
 
 _LOCK = threading.Lock()
@@ -69,7 +65,6 @@ def init_auth_db() -> None:
                     name TEXT NOT NULL,
                     password_hash TEXT DEFAULT '',
                     provider TEXT NOT NULL DEFAULT 'local',
-                    google_sub TEXT DEFAULT '',
                     picture TEXT DEFAULT '',
                     created_at REAL NOT NULL
                 )
@@ -203,8 +198,6 @@ def authenticate_local_user(email: str, password: str) -> dict[str, Any]:
             conn.close()
     if row is None:
         raise ValueError("Invalid email or password.")
-    if row["provider"] == "google" and not row["password_hash"]:
-        raise ValueError("This account uses Google Sign-In. Please click 'Continue with Google'.")
     if not verify_password(password, str(row["password_hash"] or "")):
         raise ValueError("Invalid email or password.")
     return {
@@ -214,133 +207,6 @@ def authenticate_local_user(email: str, password: str) -> dict[str, Any]:
         "picture": str(row["picture"] or ""),
         "provider": str(row["provider"]),
     }
-
-
-def upsert_google_user(email: str, name: str, google_sub: str, picture: str = "") -> dict[str, Any]:
-    init_auth_db()
-    clean_email = (email or "").strip().lower()
-    clean_name = (name or clean_email.split("@")[0]).strip()[:80]
-    with _LOCK:
-        conn = _connect()
-        try:
-            row = conn.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
-            if row is None:
-                cur = conn.execute(
-                    """
-                    INSERT INTO users (email, name, password_hash, provider, google_sub, picture, created_at)
-                    VALUES (?, ?, '', 'google', ?, ?, ?)
-                    """,
-                    (clean_email, clean_name, google_sub, picture, time.time()),
-                )
-                uid = int(cur.lastrowid)
-            else:
-                uid = int(row["id"])
-                conn.execute(
-                    """
-                    UPDATE users
-                    SET name = ?, google_sub = ?, picture = ?
-                    WHERE id = ?
-                    """,
-                    (clean_name or row["name"], google_sub, picture or row["picture"], uid),
-                )
-            conn.commit()
-        finally:
-            conn.close()
-    return {
-        "id": uid,
-        "email": clean_email,
-        "name": clean_name,
-        "picture": picture,
-        "provider": "google",
-    }
-
-
-# ---------- Google OAuth 2.0 Helpers ----------
-
-
-def google_oauth_config() -> dict[str, Any]:
-    client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-    client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
-    return {
-        "enabled": bool(client_id and client_secret),
-        "client_id": client_id,
-        "client_secret": client_secret,
-    }
-
-
-def build_google_callback_url(request: Request) -> str:
-    custom = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
-    if custom:
-        return custom
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
-    return f"{proto}://{host}/auth/google/callback"
-
-
-def build_google_auth_url(request: Request, state: str) -> str:
-    cfg = google_oauth_config()
-    if not cfg["enabled"]:
-        raise RuntimeError("Google OAuth is not configured yet (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET).")
-    params = {
-        "client_id": cfg["client_id"],
-        "redirect_uri": build_google_callback_url(request),
-        "response_type": "code",
-        "scope": "openid email profile",
-        "state": state,
-        "access_type": "online",
-        "prompt": "select_account",
-    }
-    return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(params)
-
-
-def exchange_google_code(request: Request, code: str) -> dict[str, Any]:
-    cfg = google_oauth_config()
-    if not cfg["enabled"]:
-        raise RuntimeError("Google OAuth is not configured.")
-    token_data = urllib.parse.urlencode(
-        {
-            "code": code,
-            "client_id": cfg["client_id"],
-            "client_secret": cfg["client_secret"],
-            "redirect_uri": build_google_callback_url(request),
-            "grant_type": "authorization_code",
-        }
-    ).encode("utf-8")
-    token_req = urllib.request.Request(
-        "https://oauth2.googleapis.com/token",
-        data=token_data,
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(token_req, timeout=15) as resp:
-            tokens = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"Google token exchange failed: {body or exc.reason}") from exc
-
-    access_token = tokens.get("access_token")
-    if not access_token:
-        raise RuntimeError("Google did not return an access token.")
-
-    info_req = urllib.request.Request(
-        "https://openidconnect.googleapis.com/v1/userinfo",
-        headers={"Authorization": f"Bearer {access_token}"},
-    )
-    with urllib.request.urlopen(info_req, timeout=15) as resp:
-        profile = json.loads(resp.read().decode("utf-8"))
-
-    if not profile.get("email"):
-        raise RuntimeError("Google account did not provide an email address.")
-    if profile.get("email_verified") is False:
-        raise RuntimeError("Google account email is not verified.")
-
-    return upsert_google_user(
-        email=str(profile["email"]),
-        name=str(profile.get("name") or profile["email"].split("@")[0]),
-        google_sub=str(profile.get("sub") or ""),
-        picture=str(profile.get("picture") or ""),
-    )
 
 
 init_auth_db()
