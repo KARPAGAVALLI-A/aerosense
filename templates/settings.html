@@ -1,17 +1,13 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="page-hero">
+<section class="section-tight" style="padding-bottom: 0;">
   <div class="container">
-    <div class="page-hero-row">
-      <div>
-        <p class="eyebrow">System Configuration</p>
-        <h1 class="page-title">Dataset, Models &amp; Settings</h1>
-        <p class="lead">Every control is persisted in SQLite and immediately drives live detection, distance math, alerts, and the dynamic theme engine.</p>
-      </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <h1 style="font-size:1.5rem;margin:0;letter-spacing:-0.02em;">Settings</h1>
       <div class="btn-group">
         <a href="/api/reports/export.csv" class="btn btn-secondary btn-sm">Export CSV</a>
-        <button type="button" class="btn btn-primary btn-sm" id="topSaveBtn">Save Settings</button>
+        <button type="button" class="btn btn-primary btn-sm" id="topSaveBtn">Save Changes</button>
       </div>
     </div>
   </div>
@@ -21,79 +17,70 @@
   <div class="container stack">
     <form id="settingsForm" class="stack" novalidate>
 
-      <!-- 1. Theme & Dynamic Primary Color System -->
+      <!-- 1. Appearance -->
       <div class="panel">
         <div class="panel-header">
-          <span class="panel-title">Appearance &amp; Dynamic Primary Theme Color</span>
-          <span class="panel-subtitle">Generated automatically via HSL from one hex</span>
+          <span class="panel-title">Appearance</span>
         </div>
         <div class="panel-body stack" style="gap: 18px;">
           <div class="toggle-row" style="padding-top: 0;">
             <div>
-              <strong>Appearance Mode</strong>
-              <p class="field-help">Dark Navy is default. Switch between Dark and Light anytime here or via the AI Assistant.</p>
+              <strong>Theme</strong>
             </div>
             <div class="btn-group">
-              <button type="button" class="btn btn-primary btn-sm" id="setDarkBtn">Dark Theme</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="setLightBtn">Light Theme</button>
+              <button type="button" class="btn btn-primary btn-sm" id="setDarkBtn">Dark</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="setLightBtn">Light</button>
             </div>
           </div>
 
           <div class="settings-grid-2">
             <div>
-              <label class="field-label" for="primaryColorPicker">Primary Theme Color</label>
-              <p class="field-help" style="margin: 4px 0 10px;">
-                Pick any single color — buttons, gradients, sidebar highlights, borders, focus rings, AI assistant, and charts are automatically derived from it.
-              </p>
-              <div class="color-picker-row">
-                <input type="color" id="primaryColorPicker" class="color-native-input" value="{{ app_settings.primary_color }}" aria-label="Primary theme color picker" />
-                <input type="text" id="primaryColorHex" class="field-input mono" value="{{ app_settings.primary_color }}" maxlength="7" style="width: 120px;" aria-label="Primary theme hex code" />
-                <span class="zone-badge" style="background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-text);">Live Preview</span>
+              <label class="field-label" for="primaryColorPicker">Accent Color</label>
+              <div class="color-picker-row" style="margin-top: 8px;">
+                <input type="color" id="primaryColorPicker" class="color-native-input" value="{{ app_settings.primary_color }}" aria-label="Accent color" />
+                <input type="text" id="primaryColorHex" class="field-input mono" value="{{ app_settings.primary_color }}" maxlength="7" style="width: 118px;" aria-label="Accent hex code" />
               </div>
-              <div class="swatch-row" aria-label="Quick color presets">
+              <div class="swatch-row" aria-label="Color presets">
                 {% for label, hex in [('Violet', '#8b5cf6'), ('Teal', '#1d95ad'), ('Pink', '#c2185b'), ('Red', '#d32f2f'), ('Purple', '#7b1fa2'), ('Green', '#388e3c'), ('Blue', '#2563eb')] %}
-                <button type="button" class="color-swatch" data-swatch="{{ hex }}" style="background: {{ hex }};" title="{{ label }} ({{ hex }})" aria-label="Set primary color to {{ label }}"></button>
+                <button type="button" class="color-swatch" data-swatch="{{ hex }}" style="background: {{ hex }};" title="{{ label }}" aria-label="{{ label }}"></button>
                 {% endfor %}
               </div>
             </div>
 
             <div>
-              <span class="field-label">Auto-Generated Palette Shades</span>
-              <p class="field-help" style="margin: 4px 0 10px;">Computed live from your selected primary color (no hardcoded theme presets).</p>
-              <div class="palette-preview">
+              <span class="field-label">Preview</span>
+              <div class="palette-preview" style="margin-top: 8px;">
                 <div class="palette-chip" style="background: var(--primary); color: var(--primary-contrast);">Primary</div>
                 <div class="palette-chip" style="background: var(--primary-light); color: #0f172a;">Light</div>
                 <div class="palette-chip" style="background: var(--primary-dark); color: #ffffff;">Dark</div>
                 <div class="palette-chip" style="background: var(--primary-analog); color: var(--primary-contrast);">Analog</div>
-                <div class="palette-chip" style="background: var(--primary-comp); color: var(--primary-comp-contrast);">Deep Accent</div>
+                <div class="palette-chip" style="background: var(--primary-comp); color: var(--primary-comp-contrast);">Accent</div>
               </div>
-              <div class="toggle-row" style="margin-top: 10px; padding-bottom: 0; border-bottom: 0;">
-                <span class="field-help">Presentation Demo Mode (hides advanced controls across pages).</span>
-                <button type="button" class="btn btn-cyan btn-sm" id="settingsDemoBtn">Toggle Demo Mode</button>
+              <div class="toggle-row" style="margin-top: 12px; padding-bottom: 0; border-bottom: 0;">
+                <strong>Demo Mode</strong>
+                <button type="button" class="btn btn-cyan btn-sm" id="settingsDemoBtn">Toggle</button>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 2. AI Model & Confidence -->
+      <!-- 2. Model & Distance -->
       <div class="settings-grid-2">
         <div class="panel">
           <div class="panel-header">
-            <span class="panel-title">Detection Model &amp; Confidence</span>
-            <span class="panel-subtitle">Applied to Image, Video &amp; Live</span>
+            <span class="panel-title">Model &amp; Detection</span>
           </div>
           <div class="panel-body stack" style="gap: 16px;">
             <div class="form-field">
-              <label class="field-label" for="modelSelect">YOLO Model Choice</label>
+              <label class="field-label" for="modelSelect">YOLO Model</label>
               <select id="modelSelect" class="field-input">
                 {% for m in available_models %}
                 <option value="{{ m.name }}" {% if app_settings.model_name == m.name %}selected{% endif %}>
-                  {{ m.name }} — {% if m.exists %}Installed ({{ m.size_mb }} MB){% else %}Downloads on first use{% endif %}
+                  {{ m.name }}{% if m.exists %} ({{ m.size_mb }} MB){% endif %}
                 </option>
                 {% endfor %}
               </select>
-              <p class="field-help"><code>yolo11s.pt</code> offers higher accuracy; <code>yolo11n.pt</code> is lighter and faster.</p>
             </div>
 
             <div class="form-field">
@@ -102,24 +89,22 @@
                 <input type="range" id="confSlider" min="0.10" max="0.95" step="0.01" value="{{ '%.2f'|format(app_settings.confidence_threshold) }}" />
                 <input type="number" id="confNumber" class="field-input tabular" min="0.10" max="0.95" step="0.01" value="{{ '%.2f'|format(app_settings.confidence_threshold) }}" />
               </div>
-              <p class="field-help">Filters weak detections across Image, Video, and Camera modes (minimum 0.10, maximum 0.95).</p>
             </div>
           </div>
         </div>
 
         <div class="panel">
           <div class="panel-header">
-            <span class="panel-title">Distance, Units &amp; Proximity Zones</span>
-            <span class="panel-subtitle">Changes classification &amp; display everywhere</span>
+            <span class="panel-title">Distance &amp; Zones</span>
           </div>
           <div class="panel-body stack" style="gap: 16px;">
             <div class="settings-grid-2" style="gap: 12px;">
               <div class="form-field">
-                <label class="field-label" for="focalLengthInput">Default Focal Length (px)</label>
+                <label class="field-label" for="focalLengthInput">Focal Length (px)</label>
                 <input type="number" id="focalLengthInput" class="field-input tabular" min="50" max="10000" step="1" value="{{ default_focal_length }}" />
               </div>
               <div class="form-field">
-                <label class="field-label" for="unitSelect">Distance Unit</label>
+                <label class="field-label" for="unitSelect">Unit</label>
                 <select id="unitSelect" class="field-input">
                   <option value="m" {% if app_settings.distance_unit == 'm' %}selected{% endif %}>Meters (m)</option>
                   <option value="ft" {% if app_settings.distance_unit == 'ft' %}selected{% endif %}>Feet (ft)</option>
@@ -137,16 +122,14 @@
                 <input type="number" id="zoneMedInput" class="field-input tabular" min="1" max="150" step="0.5" value="{{ app_settings.zone_medium_m }}" />
               </div>
             </div>
-            <p class="field-help">Zone limits are stored in meters (Medium must exceed Very Close). Display auto-converts when Feet is selected.</p>
           </div>
         </div>
       </div>
 
-      <!-- 3. Classes to Detect -->
+      <!-- 3. Object Classes -->
       <div class="panel">
         <div class="panel-header">
-          <span class="panel-title">Classes to Detect</span>
-          <span class="panel-subtitle">Disable classes to suppress them during inference</span>
+          <span class="panel-title">Object Classes</span>
         </div>
         <div class="panel-body">
           <div class="class-checks-grid" id="classChecksGrid">
@@ -158,21 +141,19 @@
             </label>
             {% endfor %}
           </div>
-          <p class="field-help" style="margin-top: 10px;">At least one class must remain enabled. Face detection uses local YuNet ONNX (no recognition).</p>
         </div>
       </div>
 
-      <!-- 4. Assumed Real-World Object Widths (m) -->
+      <!-- 4. Object Widths -->
       <div class="panel">
         <div class="panel-header">
-          <span class="panel-title">Assumed Object Widths (meters)</span>
-          <span class="panel-subtitle">Distance = focal_length_px &times; real_width_m / box_width_px</span>
+          <span class="panel-title">Object Widths (m)</span>
         </div>
         <div class="panel-body">
           <div class="settings-widths-grid">
             {% for key in all_class_keys %}
             <div class="form-field">
-              <label class="field-label" for="width_{{ key }}">{{ key | title }} (m)</label>
+              <label class="field-label" for="width_{{ key }}">{{ key | title }}</label>
               <input
                 type="number"
                 id="width_{{ key }}"
@@ -189,23 +170,22 @@
         </div>
       </div>
 
-      <!-- 5. Audio Alert Beep & Camera Selection -->
+      <!-- 5. Alerts & Camera -->
       <div class="settings-grid-2">
         <div class="panel">
           <div class="panel-header">
-            <span class="panel-title">Alert Beep &amp; Volume</span>
-            <span class="panel-subtitle">Used by Video, Live &amp; Alerts pages</span>
+            <span class="panel-title">Alerts &amp; Audio</span>
           </div>
           <div class="panel-body stack" style="gap: 14px;">
             <div class="toggle-row" style="padding: 0; border-bottom: 0;">
               <label class="class-check-pill {% if app_settings.beep_enabled %}checked{% endif %}" id="beepLabelPill" style="padding: 8px 14px;">
                 <input type="checkbox" id="beepEnabledCheck" {% if app_settings.beep_enabled %}checked{% endif %} />
-                <span>Enable Alert Beep</span>
+                <span>Alert Beep</span>
               </label>
-              <button type="button" class="btn btn-cyan btn-sm" id="testBeepBtn">Test Beep</button>
+              <button type="button" class="btn btn-cyan btn-sm" id="testBeepBtn">Test</button>
             </div>
             <div class="form-field">
-              <label class="field-label" for="beepVolumeSlider">Beep Volume (<span id="beepVolLabel">{{ app_settings.beep_volume }}</span>%)</label>
+              <label class="field-label" for="beepVolumeSlider">Volume (<span id="beepVolLabel">{{ app_settings.beep_volume }}</span>%)</label>
               <input type="range" id="beepVolumeSlider" min="0" max="100" step="1" value="{{ app_settings.beep_volume }}" style="width: 100%;" />
             </div>
           </div>
@@ -213,19 +193,17 @@
 
         <div class="panel">
           <div class="panel-header">
-            <span class="panel-title">Preferred Camera Selection</span>
-            <span class="panel-subtitle">Auto-selected on Live &amp; Calibration</span>
+            <span class="panel-title">Camera</span>
           </div>
-          <div class="panel-body stack" style="gap: 12px;">
+          <div class="panel-body">
             <div class="form-field">
-              <label class="field-label" for="cameraSelect">Webcam Device</label>
+              <label class="field-label" for="cameraSelect">Default Device</label>
               <div class="range-row">
                 <select id="cameraSelect" class="field-input" style="flex: 1;">
-                  <option value="">System Default Camera</option>
+                  <option value="">System Default</option>
                 </select>
                 <button type="button" class="btn btn-secondary btn-sm" id="refreshCamsBtn">Refresh</button>
               </div>
-              <p class="field-help">Browser shows friendly device names after camera permission is granted once.</p>
             </div>
           </div>
         </div>
@@ -233,22 +211,21 @@
 
       <!-- Sticky Save Bar -->
       <div class="settings-save-bar">
-        <div id="settingsStatusText" class="mono" style="font-size: 0.8rem; color: var(--ink-secondary);">
-          Changes apply app-wide when saved.
+        <div id="settingsStatusText" class="mono" style="font-size: 0.78rem; color: var(--ink-secondary);">
+          All changes apply app-wide.
         </div>
         <div class="btn-group">
-          <button type="button" class="btn btn-secondary btn-sm" id="resetDefaultsBtn">Reset to Defaults</button>
-          <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="resetDefaultsBtn">Reset</button>
+          <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save Changes</button>
         </div>
       </div>
     </form>
 
-    <!-- Installed Models & Data Management -->
+    <!-- Models & Data -->
     <div class="grid-2">
       <div class="panel">
         <div class="panel-header">
-          <span class="panel-title">Installed AI Models</span>
-          <span class="panel-subtitle">Verified on disk</span>
+          <span class="panel-title">Models</span>
         </div>
         <div class="table-scroll">
           <table class="data-table">
@@ -259,20 +236,20 @@
               {% for m in available_models %}
               <tr>
                 <td class="mono"><strong>{{ m.name }}</strong></td>
-                <td>Object Detection</td>
+                <td>Detection</td>
                 <td class="mono tabular">{% if m.exists %}{{ m.size_mb }} MB{% else %}—{% endif %}</td>
-                <td><span class="zone-badge {% if m.exists %}zone-badge-far{% else %}zone-badge-medium{% endif %}">{% if m.exists %}Installed{% else %}On first use{% endif %}</span></td>
+                <td><span class="zone-badge {% if m.exists %}zone-badge-far{% else %}zone-badge-medium{% endif %}">{% if m.exists %}Ready{% else %}Auto{% endif %}</span></td>
               </tr>
               {% endfor %}
               <tr>
                 <td class="mono"><strong>YuNet ONNX</strong></td>
-                <td>Face Detection Only</td>
+                <td>Face Detection</td>
                 <td class="mono tabular">{{ face_size_kb }} KB</td>
                 <td><span class="zone-badge {% if face_exists %}zone-badge-far{% else %}zone-badge-very_close{% endif %}">{% if face_exists %}Ready{% else %}Missing{% endif %}</span></td>
               </tr>
               <tr>
                 <td class="mono"><strong>ByteTrack</strong></td>
-                <td>Multi-Object Tracking</td>
+                <td>Tracking</td>
                 <td class="mono tabular">Built-in</td>
                 <td><span class="zone-badge zone-badge-far">Active</span></td>
               </tr>
@@ -283,28 +260,16 @@
 
       <div class="panel">
         <div class="panel-header">
-          <span class="panel-title">Data Management &amp; Dataset</span>
-          <span class="panel-subtitle">SQLite &amp; static/samples/</span>
+          <span class="panel-title">Data</span>
         </div>
         <div class="panel-body stack" style="gap: 14px;">
           <div class="toggle-row" style="padding: 0; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
-            <div>
-              <strong>Export Analytics CSV</strong>
-              <p class="field-help">Download all stored analysis runs, objects, and distances.</p>
-            </div>
-            <a href="/api/reports/export.csv" class="btn btn-secondary btn-sm">Export CSV</a>
+            <strong>Export History</strong>
+            <a href="/api/reports/export.csv" class="btn btn-secondary btn-sm">CSV</a>
           </div>
-          <div class="toggle-row" style="padding: 0; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
-            <div>
-              <strong>Delete SQLite History</strong>
-              <p class="field-help">Permanently removes stored runs, tracked logs, and alerts (keeps your Settings).</p>
-            </div>
-            <button type="button" class="btn btn-danger btn-sm" id="clearHistoryBtn">Delete History</button>
-          </div>
-          <div class="info-strip" style="padding: 8px 0 0; border-top: 0; background: transparent;">
-            <span>Sample images: {{ image_samples_count }}</span>
-            <span>Sample videos: {{ video_samples_count }}</span>
-            <span>Phone conf: {{ phone_camera_conf }} / {{ phone_upload_conf }}</span>
+          <div class="toggle-row" style="padding: 0;">
+            <strong>Clear History</strong>
+            <button type="button" class="btn btn-danger btn-sm" id="clearHistoryBtn">Delete</button>
           </div>
         </div>
       </div>
