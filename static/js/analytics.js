@@ -1,5 +1,5 @@
-/* AeroSense — Upload-Only Analytics Console (Trajectory Heatmap, 180° Distance Radar, Timeline, Dwell & Alerts)
- * Never loads demonstration samples. Every plot renders strictly real telemetry from uploaded runs. */
+/* AeroSense — Analytics Console (180° Distance Radar, Zone Activity, Object Types & Alerts)
+ * Never loads demonstration samples. Every plot renders strictly real telemetry from saved runs. */
 (function () {
   const boot = window.AeroSenseAnalyticsBoot || {};
   const runs = Array.isArray(boot.runs) ? boot.runs : [];
@@ -14,8 +14,6 @@
   const dlMediaBtn = document.getElementById("analyticsDlMedia");
   const dlCsvBtn = document.getElementById("analyticsDlCsv");
 
-  const heatmapCanvas = document.getElementById("heatmapCanvas");
-  const heatmapEmpty = document.getElementById("heatmapEmpty");
   const radarCanvas = document.getElementById("radarCanvas");
   const radarStatusEl = document.getElementById("radarStatusText");
   const radarAngleEl = document.getElementById("radarAngleText");
@@ -152,84 +150,6 @@
   function toggleEmpty(canvasId, emptyId, isEmpty) {
     document.getElementById(canvasId)?.classList.toggle("hidden", isEmpty);
     document.getElementById(emptyId)?.classList.toggle("hidden", !isEmpty);
-  }
-
-  /* ---------------- Trajectory Heatmap (real bounding-box centers) ---------------- */
-  function drawHeatmap(points) {
-    if (!heatmapCanvas) return;
-    const ctx = heatmapCanvas.getContext("2d");
-    const rect = heatmapCanvas.getBoundingClientRect();
-    const w = Math.max(240, Math.round(rect.width || 360));
-    const h = Math.max(150, Math.round(rect.height || 180));
-    heatmapCanvas.width = w;
-    heatmapCanvas.height = h;
-    ctx.clearRect(0, 0, w, h);
-
-    // Subtle dark tactical grid
-    ctx.fillStyle = isLight() ? "#f1f5f9" : "#0a1020";
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = isLight() ? "rgba(15,23,42,0.08)" : "rgba(148,163,220,0.10)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= w; x += Math.round(w / 8)) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-    }
-    for (let y = 0; y <= h; y += Math.round(h / 5)) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-    }
-
-    if (!points || points.length === 0) {
-      heatmapEmpty?.classList.remove("hidden");
-      return;
-    }
-    heatmapEmpty?.classList.add("hidden");
-
-    // Accumulate alpha heat on offscreen buffer
-    const off = document.createElement("canvas");
-    off.width = w;
-    off.height = h;
-    const octx = off.getContext("2d");
-    const radius = Math.max(20, Math.min(36, Math.round(w / 11)));
-    octx.globalCompositeOperation = "lighter";
-
-    const intensity = points.length <= 25
-      ? 0.62
-      : Math.max(0.08, Math.min(0.45, 3.2 / Math.sqrt(points.length)));
-    points.forEach(([nx, ny]) => {
-      const px = nx * w;
-      const py = ny * h;
-      const g = octx.createRadialGradient(px, py, 0, px, py, radius);
-      g.addColorStop(0, `rgba(255, 255, 255, ${intensity})`);
-      g.addColorStop(0.45, `rgba(255, 255, 255, ${intensity * 0.45})`);
-      g.addColorStop(1, "rgba(255, 255, 255, 0)");
-      octx.fillStyle = g;
-      octx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
-    });
-
-    // Colorize density map (blue -> cyan -> yellow -> red)
-    const img = octx.getImageData(0, 0, w, h);
-    const data = img.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const v = data[i + 3]; // alpha accumulates true density (0..255)
-      if (v < 8) { data[i + 3] = 0; continue; }
-      const t = Math.min(1, v / 245);
-      let r = 0, g = 0, b = 0;
-      if (t < 0.35) {
-        const k = t / 0.35;
-        r = 0; g = Math.round(140 * k + 60); b = Math.round(255);
-      } else if (t < 0.65) {
-        const k = (t - 0.35) / 0.3;
-        r = Math.round(255 * k); g = Math.round(200 + 55 * k); b = Math.round(255 * (1 - k));
-      } else {
-        const k = (t - 0.65) / 0.35;
-        r = 255; g = Math.round(255 * (1 - k)); b = 0;
-      }
-      data[i] = r;
-      data[i + 1] = g;
-      data[i + 2] = b;
-      data[i + 3] = Math.round(Math.min(235, 35 + t * 200));
-    }
-    octx.putImageData(img, 0, 0);
-    ctx.drawImage(off, 0, 0);
   }
 
   /* ---------------- 180° Polar Distance Radar (Reference 2 inspired) ---------------- */
@@ -493,58 +413,8 @@
     const cAnalog = cssVar("--primary-analog", "#c084fc");
     const cComp = cssVar("--primary-comp", "#22d3ee");
     const cComp2 = cssVar("--primary-comp-2", "#3b82f6");
-    const cSoft = cssVar("--primary-soft", "rgba(139,92,246,0.2)");
 
-    // 1) Speed / Distance Timeline (nearest distance + active objects over video time)
-    const tl = (tel && tel.timeline) || [];
-    toggleEmpty("timelineChart", "timelineEmpty", tl.length === 0);
-    if (tl.length > 0) {
-      const unitFactor = window.AeroSenseUnitLabel && window.AeroSenseUnitLabel() === "ft" ? 3.28084 : 1.0;
-      const unitLbl = window.AeroSenseUnitLabel ? window.AeroSenseUnitLabel() : "m";
-      charts.push(new Chart(document.getElementById("timelineChart").getContext("2d"), {
-        type: "line",
-        data: {
-          labels: tl.map((p) => `${p.t}s`),
-          datasets: [
-            {
-              label: `Nearest (${unitLbl})`,
-              data: tl.map((p) => (p.nearest_m != null ? Number((p.nearest_m * unitFactor).toFixed(2)) : null)),
-              borderColor: cPrimary,
-              backgroundColor: cSoft,
-              fill: true,
-              spanGaps: true,
-              tension: 0.35,
-              borderWidth: 2,
-              pointRadius: 1.5,
-              yAxisID: "y",
-            },
-            {
-              label: "Active Objects",
-              data: tl.map((p) => p.active_count),
-              borderColor: cComp,
-              borderDash: [4, 4],
-              fill: false,
-              tension: 0.35,
-              borderWidth: 1.8,
-              pointRadius: 0,
-              yAxisID: "y1",
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: legendColor, boxWidth: 10, font: { size: 10 } } } },
-          scales: {
-            x: { ticks: { color: tickColor, maxTicksLimit: 7 }, grid: { color: gridColor } },
-            y: { beginAtZero: true, ticks: { color: tickColor }, grid: { color: gridColor } },
-            y1: { beginAtZero: true, position: "right", ticks: { color: tickColor, precision: 0 }, grid: { display: false } },
-          },
-        },
-      }));
-    }
-
-    // 2) Object Types Donut
+    // 1) Object Types Donut
     const cc = (tel && tel.run && tel.run.class_counts) || {};
     const cEntries = Object.entries(cc).filter(([, v]) => Number(v) > 0);
     toggleEmpty("typesDonutChart", "typesDonutEmpty", cEntries.length === 0);
@@ -569,35 +439,7 @@
       }));
     }
 
-    // 3) Dwell / Behavior Insights Bar Chart (real frames_seen per Track ID)
-    const dwell = (tel && tel.dwell) || [];
-    toggleEmpty("dwellBarChart", "dwellEmpty", dwell.length === 0);
-    if (dwell.length > 0) {
-      charts.push(new Chart(document.getElementById("dwellBarChart").getContext("2d"), {
-        type: "bar",
-        data: {
-          labels: dwell.map((d) => d.id.length > 14 ? d.id.slice(0, 14) : d.id),
-          datasets: [{
-            label: "Confirmed Frames Seen",
-            data: dwell.map((d) => d.frames_seen),
-            backgroundColor: dwell.map((d) => (d.zone === "very_close" ? "#ef4444" : cPrimary)),
-            borderRadius: 5,
-            maxBarThickness: 28,
-          }],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
-            y: { beginAtZero: true, ticks: { color: tickColor, precision: 0 }, grid: { color: gridColor } },
-          },
-        },
-      }));
-    }
-
-    // 4) Alert Severity Donut (across uploaded runs only)
+    // 2) Alert Severity Donut (across uploaded runs only)
     const zTotals = boot.zone_totals || { very_close: 0, medium: 0, far: 0, unreliable: 0 };
     const zVals = [zTotals.very_close, zTotals.medium, zTotals.far, zTotals.unreliable];
     const hasZ = zVals.some((v) => v > 0);
@@ -678,7 +520,6 @@
   async function loadRun(runId) {
     if (!runId) {
       renderCharts(null);
-      drawHeatmap([]);
       return;
     }
     try {
@@ -731,7 +572,6 @@
 
       updateZoneActivityBars(data.zone_counts || { very_close: 0, medium: 0, far: 0, unreliable: 0 });
       populateRadarObjectFilters(data);
-      drawHeatmap(data.heatmap_points || []);
       renderCharts(data);
     } catch (_) {}
   }
@@ -765,12 +605,10 @@
 
   // React to live theme / primary color changes
   const redraw = () => {
-    drawHeatmap(activeTelemetry ? activeTelemetry.heatmap_points : []);
     renderCharts(activeTelemetry);
   };
   document.addEventListener("aerosense:theme", redraw);
   document.addEventListener("aerosense:primary", redraw);
-  window.addEventListener("resize", () => drawHeatmap(activeTelemetry ? activeTelemetry.heatmap_points : []));
 
   // Start radar animation & load latest uploaded run (never samples!)
   if (radarAnimId) cancelAnimationFrame(radarAnimId);
@@ -778,7 +616,6 @@
   if (runs.length > 0) {
     loadRun(runs[0].id);
   } else {
-    drawHeatmap([]);
     renderCharts(null);
   }
 })();
