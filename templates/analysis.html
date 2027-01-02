@@ -1,19 +1,15 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="page-hero">
+<section class="section-tight" style="padding-bottom: 0;">
   <div class="container">
-    <div class="page-hero-row">
-      <div>
-        <p class="eyebrow">AI Analysis Center</p>
-        <h1 class="page-title">Universal Vision Analysis</h1>
-        <p class="lead">Run real {{ model_name }} + OpenCV YuNet detection on images, recorded videos, or sample aerial media.</p>
-      </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <h1 style="font-size:1.5rem;margin:0;letter-spacing:-0.02em;">AI Analysis</h1>
 
       <div class="mode-tabs" role="tablist" aria-label="Analysis mode">
-        <button type="button" class="mode-tab active" role="tab" id="tabImage" aria-selected="true" aria-controls="imagePanel">Image Analysis</button>
-        <button type="button" class="mode-tab" role="tab" id="tabVideo" aria-selected="false" aria-controls="videoPanel">Video Analysis</button>
-        <a href="/live" class="mode-tab" role="tab">Live Camera &rarr;</a>
+        <button type="button" class="mode-tab active" role="tab" id="tabImage" aria-selected="true" aria-controls="imagePanel">Image</button>
+        <button type="button" class="mode-tab" role="tab" id="tabVideo" aria-selected="false" aria-controls="videoPanel">Video</button>
+        <a href="/live" class="mode-tab" role="tab">Live &rarr;</a>
       </div>
     </div>
   </div>

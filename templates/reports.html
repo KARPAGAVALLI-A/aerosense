@@ -1,27 +1,23 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="page-hero" style="padding: 30px 0 24px;">
+<section class="section-tight" style="padding-bottom: 0;">
   <div class="container">
-    <div class="page-hero-row">
-      <div>
-        <p class="eyebrow">Real-Time Analytics &amp; Reports</p>
-        <h1 class="page-title">Analytics &amp; Reports</h1>
-        <p class="lead">Live telemetry from your <strong>SQLite-saved AI analyses</strong> — 180&deg; distance radar, zone activity, severity distribution, and downloadable reports. Zero fake data.</p>
-      </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <h1 style="font-size:1.5rem;margin:0;letter-spacing:-0.02em;">Analytics &amp; Reports</h1>
       <div class="btn-group">
         <div class="mode-tabs" role="group" aria-label="Report scope">
-          <a href="/reports?scope=all" class="mode-tab {% if scope != 'uploads' %}active{% endif %}" style="padding: 7px 14px; font-size: 0.78rem;">All Analysed</a>
-          <a href="/reports?scope=uploads" class="mode-tab {% if scope == 'uploads' %}active{% endif %}" style="padding: 7px 14px; font-size: 0.78rem;">Uploads Only</a>
+          <a href="/reports?scope=all" class="mode-tab {% if scope != 'uploads' %}active{% endif %}" style="padding: 7px 14px; font-size: 0.78rem;">All</a>
+          <a href="/reports?scope=uploads" class="mode-tab {% if scope == 'uploads' %}active{% endif %}" style="padding: 7px 14px; font-size: 0.78rem;">Uploads</a>
         </div>
         {% if stats.runs %}
-        <select id="analyticsRunSelect" class="field-input" style="width: auto; min-width: 210px;" aria-label="Select saved analysis run">
+        <select id="analyticsRunSelect" class="field-input" style="width: auto; min-width: 190px;" aria-label="Select saved analysis run">
           {% for r in stats.runs %}
           <option value="{{ r.id }}">{{ r.run_type | upper }} — {{ r.filename }} ({{ r.created_label }})</option>
           {% endfor %}
         </select>
         {% endif %}
-        <a href="/analysis" class="btn btn-primary btn-sm">+ Upload Media</a>
+        <a href="/analysis" class="btn btn-primary btn-sm">+ Upload</a>
         <a href="/api/reports/export.csv" class="btn btn-secondary btn-sm">CSV</a>
         <a href="/api/reports/export.pdf" class="btn btn-secondary btn-sm">PDF</a>
       </div>

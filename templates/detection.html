@@ -1,15 +1,11 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="page-hero">
+<section class="section-tight" style="padding-bottom: 0;">
   <div class="container">
-    <div class="page-hero-row">
-      <div>
-        <p class="eyebrow">Detection Module</p>
-        <h1 class="page-title">Object Detection</h1>
-        <p class="lead">Ultralytics <strong>{{ model_name }}</strong> paired with OpenCV <strong>FaceDetectorYN (YuNet)</strong> for face detection only.</p>
-      </div>
-      <a href="/analysis?tab=image" class="btn btn-primary">Run Detection</a>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <h1 style="font-size:1.5rem;margin:0;letter-spacing:-0.02em;">Object Detection</h1>
+      <a href="/analysis?tab=image" class="btn btn-primary btn-sm">Run Detection</a>
     </div>
   </div>
 </section>

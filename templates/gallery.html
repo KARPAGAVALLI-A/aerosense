@@ -1,15 +1,11 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="page-hero">
+<section class="section-tight" style="padding-bottom: 0;">
   <div class="container">
-    <div class="page-hero-row">
-      <div>
-        <p class="eyebrow">Sample Gallery</p>
-        <h1 class="page-title">Explore AI Demonstrations</h1>
-        <p class="lead">Select any sample below to load the actual file into live YOLO11s inference — zero hardcoded results.</p>
-      </div>
-      <a href="/analysis" class="btn btn-primary">Open Analysis Center</a>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <h1 style="font-size:1.5rem;margin:0;letter-spacing:-0.02em;">Demonstrations</h1>
+      <a href="/analysis" class="btn btn-primary btn-sm">Analysis Center</a>
     </div>
   </div>
 </section>

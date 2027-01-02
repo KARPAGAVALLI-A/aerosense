@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-tight" style="padding-bottom: 0;">
+  <div class="container">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <div>
+        <h1 style="font-size:1.5rem;margin:0;letter-spacing:-0.02em;">Database</h1>
+      </div>
+      <div class="btn-group">
+        <span class="zone-badge" style="background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-text);">
+          SQLite &middot; {{ db_size_kb }} KB
+        </span>
+        <a href="/database" class="btn btn-secondary btn-sm">Refresh</a>
+        <a href="/api/reports/export.csv" class="btn btn-primary btn-sm">Export CSV</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container stack">
+
+    <!-- Table Summary Cards -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;">
+      {% for name in table_names %}
+      <button type="button" class="summary-card db-stat-card {% if loop.first %}active{% endif %}" data-db-tab="{{ name }}" style="text-align:left;cursor:pointer;">
+        <span class="summary-label">{{ name }}</span>
+        <div class="mono tabular" style="font-size:1.6rem;font-weight:700;margin-top:4px;color:var(--ink-bright);">
+          {{ tables[name].count }}
+        </div>
+      </button>
+      {% endfor %}
+    </div>
+
+    <!-- Search + Tabs + Schema Toggle -->
+    <div class="panel">
+      <div class="panel-header" style="flex-wrap:wrap;gap:10px;">
+        <div class="btn-group" style="flex-wrap:wrap;">
+          {% for name in table_names %}
+          <button type="button" class="mode-tab db-tab-btn {% if loop.first %}active{% endif %}" data-db-tab="{{ name }}" style="padding:6px 12px;font-size:0.78rem;">
+            {{ name }} ({{ tables[name].count }})
+          </button>
+          {% endfor %}
+        </div>
+        <div class="btn-group">
+          <input type="search" id="dbSearchInput" class="field-input" placeholder="Search table..." style="width:200px;padding:6px 10px;font-size:0.82rem;" />
+          <button type="button" class="btn btn-secondary btn-sm" id="dbSchemaToggle">SQL Schema</button>
+        </div>
+      </div>
+
+      <pre id="dbSchemaBox" class="mono hidden" style="margin:0;padding:12px 18px;background:var(--surface-elevated);border-bottom:1px solid var(--border);font-size:0.76rem;color:var(--primary-text);white-space:pre-wrap;overflow:auto;"></pre>
+
+      <div class="table-scroll" style="max-height:62vh;" id="dbTableWrap"></div>
+    </div>
+
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<style>
+  .db-stat-card.active {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary-border);
+  }
+</style>
+<script>
+  (function () {
+    const TABLES = {{ tables | tojson }};
+    const SCHEMAS = {{ schemas | tojson }};
+    const names = Object.keys(TABLES);
+    let current = names[0] || "";
+
+    const wrap = document.getElementById("dbTableWrap");
+    const searchInput = document.getElementById("dbSearchInput");
+    const schemaBox = document.getElementById("dbSchemaBox");
+    const schemaBtn = document.getElementById("dbSchemaToggle");
+
+    function esc(v) {
+      return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function render() {
+      document.querySelectorAll("[data-db-tab]").forEach((el) => {
+        el.classList.toggle("active", el.dataset.dbTab === current);
+      });
+      const t = TABLES[current];
+      if (!t) {
+        wrap.innerHTML = '<div class="empty-state">No tables found.</div>';
+        return;
+      }
+      schemaBox.textContent = SCHEMAS[current] || "";
+      const q = (searchInput.value || "").trim().toLowerCase();
+      const rows = q ? t.rows.filter((r) => r.some((cell) => String(cell).toLowerCase().includes(q))) : t.rows;
+      if (!rows.length) {
+        wrap.innerHTML = `<div class="empty-state">No rows${q ? ` matching "${esc(q)}"` : ""} in ${esc(current)}.</div>`;
+        return;
+      }
+      const head = t.columns.map((c) => `<th>${esc(c)}</th>`).join("");
+      const body = rows.map((r) => `<tr>${r.map((cell) => `<td class="mono" style="font-size:0.78rem;max-width:280px;word-break:break-word;">${esc(cell)}</td>`).join("")}</tr>`).join("");
+      wrap.innerHTML = `<table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    document.querySelectorAll("[data-db-tab]").forEach((el) => {
+      el.addEventListener("click", () => {
+        current = el.dataset.dbTab;
+        searchInput.value = "";
+        render();
+      });
+    });
+    searchInput.addEventListener("input", render);
+    schemaBtn.addEventListener("click", () => {
+      const hidden = schemaBox.classList.toggle("hidden");
+      schemaBtn.textContent = hidden ? "SQL Schema" : "Hide Schema";
+    });
+
+    render();
+  })();
+</script>
+{% endblock %}

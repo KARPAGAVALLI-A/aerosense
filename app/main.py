@@ -108,6 +108,7 @@ PROTECTED_HTML_PATHS = {
     "/analytics",
     "/calibration",
     "/settings",
+    "/database",
 }
 
 
@@ -427,6 +428,61 @@ async def settings_page(request: Request) -> HTMLResponse:
     ctx["phone_camera_conf"] = PHONE_CAMERA_CONFIDENCE
     ctx["phone_upload_conf"] = PHONE_UPLOAD_CONFIDENCE
     return templates.TemplateResponse(request=request, name="settings.html", context=ctx)
+
+
+@app.get("/database", response_class=HTMLResponse)
+async def database_page(request: Request) -> HTMLResponse:
+    import sqlite3
+    from datetime import datetime
+
+    from app.db import DB_PATH
+
+    ctx = _common_context(request, "settings", "Database — AeroSense")
+    preferred = ["analysis_runs", "tracked_objects", "alerts", "app_settings", "users"]
+    tables: dict[str, dict[str, object]] = {}
+    schemas: dict[str, str] = {}
+    db_size_kb = round(DB_PATH.stat().st_size / 1024, 1) if DB_PATH.exists() else 0.0
+
+    def _fmt(col: str, val: object) -> str:
+        if val is None:
+            return "NULL"
+        if col == "password_hash" and isinstance(val, str) and val:
+            return val[:12] + "... (scrypt)"
+        if col == "created_at" and isinstance(val, (int, float)):
+            try:
+                return datetime.fromtimestamp(val).strftime("%Y-%m-%d %H:%M:%S")
+            except Exception:  # noqa: BLE001
+                return str(val)
+        s = str(val)
+        return s[:180] + "..." if len(s) > 180 else s
+
+    if DB_PATH.exists():
+        conn = sqlite3.connect(str(DB_PATH))
+        conn.row_factory = sqlite3.Row
+        try:
+            all_names = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name != 'sqlite_sequence' ORDER BY name"
+                ).fetchall()
+            ]
+            ordered = [t for t in preferred if t in all_names] + [t for t in all_names if t not in preferred]
+            for name in ordered:
+                cur = conn.execute(f'SELECT * FROM "{name}" LIMIT 250')
+                cols = [d[0] for d in cur.description] if cur.description else []
+                rows = [[_fmt(c, row[c]) for c in cols] for row in cur.fetchall()]
+                total_cnt = int(conn.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0])
+                tables[name] = {"columns": cols, "rows": rows, "count": total_cnt}
+                srow = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone()
+                schemas[name] = str(srow[0]) if srow and srow[0] else ""
+        finally:
+            conn.close()
+
+    ctx["table_names"] = list(tables.keys())
+    ctx["tables"] = tables
+    ctx["schemas"] = schemas
+    ctx["db_size_kb"] = db_size_kb
+    return templates.TemplateResponse(request=request, name="database.html", context=ctx)
 
 
 @app.get("/api/jobs")

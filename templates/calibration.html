@@ -1,19 +1,15 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="page-hero" style="padding: 28px 0 22px;">
+<section class="section-tight" style="padding-bottom: 0;">
   <div class="container">
-    <div class="page-hero-row">
-      <div>
-        <p class="eyebrow">Unified Optical Dashboard</p>
-        <h1 class="page-title">Calibration &amp; Distance Estimation</h1>
-        <p class="lead">Calibrate your camera lens with the guided AR viewfinder and test approximate monocular distances live using the exact same focal length.</p>
-      </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <h1 style="font-size:1.5rem;margin:0;letter-spacing:-0.02em;">Calibration &amp; Range</h1>
       <div class="btn-group">
         <span class="zone-badge" id="calActiveBadge" style="background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-text);">
-          Active: {{ default_focal_length }} px
+          {{ default_focal_length }} px
         </span>
-        <a href="/live" class="btn btn-cyan btn-sm">Open Live Camera &rarr;</a>
+        <a href="/live" class="btn btn-cyan btn-sm">Live &rarr;</a>
       </div>
     </div>
   </div>
